@@ -146,3 +146,5 @@ table{border-collapse:collapse;max-width:100%}th,td{padding:9px 11px;border-bott
 @media(max-width:680px){.hero:not(:has(.hero-visual)){padding:34px 0 28px!important}.hero-meta{margin-top:12px!important}}
 
 .back-link+#lang{display:none!important}
+
+.project-main .eyebrow .metric{display:inline;font:inherit;letter-spacing:0;white-space:nowrap;color:#9a7554;margin:0}
