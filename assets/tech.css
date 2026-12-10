@@ -123,3 +123,13 @@ table{border-collapse:collapse;max-width:100%}th,td{padding:10px 12px;border-bot
  .patent-entry .patent-meta{gap:8px 14px}
  .tech-footer{padding:20px!important}
 }
+
+
+.category-nav{display:flex;flex-direction:column;gap:2px;margin:14px 0 24px;padding:0}
+.category-nav button{display:block;width:100%;text-align:left;background:transparent!important;border:0!important;border-left:2px solid transparent!important;border-radius:0!important;padding:10px 12px!important;color:#65727d!important;font-size:13px!important}
+.category-nav button:hover{background:#f4f2ed!important}
+.category-nav button.active{border-left-color:#667e91!important;background:#f2f0e9!important;color:#293b4d!important;font-weight:600}
+#readme-content[hidden]{display:none!important}
+.patent-archive{max-width:1040px;margin:36px auto 0}
+.patent-group[hidden]{display:none!important}
+@media(max-width:680px){.category-nav{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;margin:12px 0}.category-nav button{width:auto;border:1px solid var(--line)!important;padding:7px 10px!important}.category-nav button.active{border-color:#667e91!important;background:#f2f0e9!important}}
