@@ -148,3 +148,32 @@ table{border-collapse:collapse;max-width:100%}th,td{padding:9px 11px;border-bott
 .back-link+#lang{display:none!important}
 
 .project-main .eyebrow .metric{display:inline;font:inherit;letter-spacing:0;white-space:nowrap;color:#9a7554;margin:0}
+
+
+/* Balanced compact layout: consistent content width across all portal pages */
+:root{--wide:1160px}
+main{width:min(var(--wide),100%)!important;margin-left:auto!important;margin-right:auto!important;padding:30px clamp(22px,4vw,48px) 58px!important}
+section:not(.hero){margin:44px 0!important}
+.hero{padding:38px 0!important}
+.hero-visual{height:clamp(220px,25vw,320px)}
+.section-heading{margin-bottom:22px}
+.research-row{padding:16px 0!important}
+.project-row{padding:17px 0!important}
+.knowledge-layout{gap:clamp(26px,3.5vw,44px);margin-top:22px}
+#reader{padding-bottom:20px!important}
+#reader p{line-height:1.8}
+.patent-archive{width:100%;max-width:none;margin:20px 0 0}
+.patent-group{margin:30px 0}
+.patent-group h2{font-size:1.65rem!important;margin:0 0 10px;padding-bottom:8px}
+.patent-entry{grid-template-columns:34px minmax(0,1fr);gap:12px;padding:14px 0}
+.patent-entry .patent-title{font-size:15px;line-height:1.4;margin:0 0 5px}
+.patent-entry .patent-summary{font-size:12px;line-height:1.65;margin:0 0 6px}
+.patent-entry .patent-meta{font:11px/1.5 'DM Sans',sans-serif;gap:4px 16px}
+#matches{margin-top:6px}
+@media(max-width:680px){
+ main{padding:22px 19px 42px!important}
+ section:not(.hero){margin:42px 0!important}
+ .hero{padding:30px 0!important}
+ .patent-group{margin:24px 0}
+ .patent-entry{grid-template-columns:26px minmax(0,1fr);gap:9px;padding:13px 0}
+}
