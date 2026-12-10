@@ -1,0 +1,41 @@
+[
+  {
+    "id": "dns-rsl",
+    "title": "DNS 随机子域名攻击：请求侧检测",
+    "category": "DNS",
+    "tags": [
+      "DNS",
+      "DDoS",
+      "N-gram"
+    ]
+  },
+  {
+    "id": "http2",
+    "title": "HTTP/2 资源消耗与防护",
+    "category": "DDoS",
+    "tags": [
+      "HTTP/2",
+      "协议安全"
+    ]
+  },
+  {
+    "id": "agent-cost",
+    "title": "AI Agent 资源成本感知防护",
+    "category": "AI",
+    "tags": [
+      "Agent",
+      "API",
+      "LLM"
+    ]
+  },
+  {
+    "id": "pqc-tls",
+    "title": "后量子 TLS 的网络侧识别",
+    "category": "TLS",
+    "tags": [
+      "TLS",
+      "PQC",
+      "QUIC"
+    ]
+  }
+]
