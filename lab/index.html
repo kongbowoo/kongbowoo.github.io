@@ -1,9 +1,67 @@
-<!doctype html><html data-site-theme="modern-tech-light" lang="zh-CN"><meta charset="utf-8"><meta name="description" content="John’s Tech Lab：网络安全研究、AI Agent、开源工程与技术知识库。"><meta name="viewport" content="width=device-width,initial-scale=1"><title>John's Tech Lab</title><link rel="stylesheet" href="/assets/tech.css?v=13"><script defer src="/assets/tech.js?v=12"></script><nav><strong>◈ JOHN / TECH LAB</strong><button id="lang">English</button><button id="theme" hidden aria-label="Toggle theme">◐</button></nav><main><section class="hero"><span class="eyebrow">NETWORK SECURITY · AI · OPEN SOURCE</span><h1 id="headline">探索技术，<br>构建未来。</h1><p id="intro">网络安全研究、AI Agent 实战与开源工程的个人技术空间。</p><a href="https://github.com/kongbowoo">GitHub ↗</a> · <a href="/patents/" id="patent">个人专利 ↗</a></section><h2 id="section">项目与研究</h2><div class="grid" id="cards"></div></main><footer>John's Tech Lab · <a href="https://github.com/kongbowoo">kongbowoo</a></footer><script>
+<!doctype html>
+<html lang="zh-CN" data-site-theme="research-journal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="John's Tech Lab 开源工程与项目作品集。">
+<title>项目与工程实践 | John's Tech Lab</title>
+<link rel="stylesheet" href="/assets/tech.css?v=13">
+<script defer src="/assets/tech.js?v=12"></script>
+</head>
+<body>
+<main>
+<a href="/" class="back-link">← John's Tech Lab</a>
+<section class="hero">
+<span class="eyebrow">ENGINEERING / OPEN SOURCE</span>
+<h1>项目与工程实践</h1>
+<p>从研究原型到可运行工具，记录持续建设中的开源项目、工程实践与技术成果。</p>
+</section>
+<section class="projects-section">
+<div class="section-heading">
+<span class="eyebrow">SELECTED WORK / 项目档案</span>
+<h2>开源项目</h2>
+<p>每个项目独立呈现技术定位、主要内容与代码仓库，保持清晰的阅读节奏。</p>
+</div>
+<div class="tools">
+<input id="project-search" type="search" placeholder="搜索项目名称、技术或分类…" aria-label="搜索项目">
+<select id="project-category" aria-label="项目分类">
+<option value="">全部分类</option><option value="SECURITY">网络安全</option><option value="AI">AI</option><option value="NETWORK">网络工程</option><option value="SKILLS">研究工具</option><option value="LEARNING">学习项目</option>
+</select>
+</div>
+<p id="project-status" role="status" aria-live="polite"></p>
+<div class="project-list" id="project-list"></div>
+</section>
+</main>
+<script>
 const projects=[
-['01 / SECURITY','DDoS Defense Lab','DDoS 防护实验室','DDoS detection and mitigation visualization.','DDoS 检测与防御可视化实验。','ddos-defense-lab'],
-['02 / AI','Cybersecurity Agent','网络安全 Agent','Build practical security agents.','网络安全智能体学习与实战。','cybersec-agent'],
-['03 / NETWORK','Traffic Analyzer','流量分析平台','Modular DPDK traffic analysis.','模块化 DPDK 网络流量分析。','traffic-analyzer'],
-['04 / NETWORK','PCAP Analyzer','报文分析工具','Packet capture analysis tools.','网络报文捕获与分析工具。','pcap-analyzer'],
-['05 / SKILLS','Research Paper Analyst','论文分析技能','AI-assisted technical paper analysis.','AI 辅助技术论文阅读与分析。','research-paper-analyst'],
-['06 / LEARNING','TOEIC Vocabulary Novel','托业词汇小说','Learn vocabulary through stories.','通过双语小说学习英语词汇。','toeic-vocabulary-novel']];
-let en=false;function render(){document.documentElement.lang=en?'en':'zh-CN';document.getElementById('lang').textContent=en?'中文':'English';document.getElementById('headline').textContent=en?'Explore technology. Build what matters.':'探索技术的边界，构建工程的未来。';document.getElementById('intro').textContent=en?'A personal space for security research, AI agents and open-source engineering.':'网络安全研究、AI Agent 实战与开源工程的个人技术空间。';document.getElementById('section').textContent=en?'Projects & research':'项目与研究';document.getElementById('patent').textContent=en?'Patents ↗':'个人专利 ↗';document.getElementById('cards').innerHTML=projects.map(p=>'<article><span class="eyebrow">'+p[0]+'</span><h3>'+p[en?1:2]+'</h3><p>'+p[en?3:4]+'</p><a href="https://github.com/kongbowoo/'+p[5]+'">'+(en?'View repository':'查看仓库')+' ↗</a></article>').join('')}document.getElementById('lang').onclick=()=>{en=!en;render()};document.getElementById('theme').onclick=()=>document.documentElement.classList.toggle('light');render();</script></html>
+{category:"SECURITY",name:"DDoS Defense Lab",zh:"DDoS 防护实验室",desc:"DDoS detection and mitigation visualization.",zhDesc:"DDoS 检测与防御可视化实验。",stack:"Security · DDoS · Visualization",repo:"ddos-defense-lab"},
+{category:"AI",name:"Cybersecurity Agent",zh:"网络安全 Agent",desc:"Build practical security agents.",zhDesc:"网络安全智能体学习与实战。",stack:"Python · Agent · MCP",repo:"cybersec-agent"},
+{category:"NETWORK",name:"Traffic Analyzer",zh:"流量分析平台",desc:"Modular DPDK traffic analysis.",zhDesc:"模块化 DPDK 网络流量分析。",stack:"C++ · DPDK · Network",repo:"traffic-analyzer"},
+{category:"NETWORK",name:"PCAP Analyzer",zh:"报文分析工具",desc:"Packet capture analysis tools.",zhDesc:"网络报文捕获与分析工具。",stack:"Python · PCAP · Protocols",repo:"pcap-analyzer"},
+{category:"SKILLS",name:"Research Paper Analyst",zh:"论文分析技能",desc:"AI-assisted technical paper analysis.",zhDesc:"AI 辅助技术论文阅读与分析。",stack:"Research · AI · Skills",repo:"research-paper-analyst"},
+{category:"LEARNING",name:"TOEIC Vocabulary Novel",zh:"托业词汇小说",desc:"Learn vocabulary through stories.",zhDesc:"通过双语小说学习英语词汇。",stack:"English · Vocabulary · Learning",repo:"toeic-vocabulary-novel"}
+];
+let en=false;
+const $=id=>document.getElementById(id);
+function render(){
+ const q=$('project-search').value.trim().toLowerCase(),cat=$('project-category').value;
+ const items=projects.filter(p=>(!cat||p.category===cat)&&[p.name,p.zh,p.desc,p.zhDesc,p.stack,p.category].join(' ').toLowerCase().includes(q));
+ $('project-list').replaceChildren();
+ for(const [i,p] of items.entries()){
+  const row=document.createElement('article');row.className='project-row';
+  const no=document.createElement('span');no.className='project-index';no.textContent=String(projects.indexOf(p)+1).padStart(2,'0');row.append(no);
+  const body=document.createElement('div');body.className='project-main';
+  const eyebrow=document.createElement('span');eyebrow.className='eyebrow';eyebrow.textContent=p.category+' / '+p.stack;body.append(eyebrow);
+  const title=document.createElement('h3');title.textContent=en?p.name:p.zh;body.append(title);
+  const desc=document.createElement('p');desc.textContent=en?p.desc:p.zhDesc;body.append(desc);row.append(body);
+  const link=document.createElement('a');link.className='project-link';link.href='https://github.com/kongbowoo/'+p.repo;link.target='_blank';link.rel='noopener';link.textContent=en?'View repository ↗':'查看 GitHub 仓库 ↗';row.append(link);
+  $('project-list').append(row);
+ }
+ $('project-status').textContent=en?items.length+' projects':'显示 '+items.length+' 个项目';
+}
+$('project-search').addEventListener('input',render);
+$('project-category').addEventListener('change',render);
+render();
+</script>
+</body>
+</html>
