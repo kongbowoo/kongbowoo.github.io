@@ -57,7 +57,7 @@ for(const heading of headings){
   const cells=Array.from(row.children);
   if(cells.length<4)continue;
   const entry=document.createElement('article');entry.className='patent-entry';
-  const no=document.createElement('div');no.className='patent-no';no.textContent=String(i+1).padStart(2,'0');entry.append(no);
+  const no=document.createElement('div');no.className='patent-no';no.textContent=cells[0].textContent.trim().padStart(2,'0');entry.append(no);
   const content=document.createElement('div');
   const name=document.createElement('h3');name.className='patent-title';name.innerHTML=cells[2].innerHTML;content.append(name);
   const isDomestic=cells.length>=6;
