@@ -351,3 +351,15 @@ section:not(.hero){margin:44px 0!important}
   .patent-entry{padding:18px 0 17px!important}
   .patent-entry .patent-title{margin:2px 0 8px!important}
 }
+
+
+/* Fine-tune patent archive density: compact but keep titles clear of rules */
+.patent-entry{padding:14px 0 13px!important}
+.patent-entry .patent-title{margin:1px 0 6px!important;line-height:1.45!important}
+.patent-entry .patent-summary{margin:0 0 6px!important;line-height:1.65!important}
+.patent-entry .patent-meta{padding-top:0}
+@media(max-width:680px){
+ .patent-entry{padding:12px 0 11px!important}
+ .patent-entry .patent-title{margin:1px 0 5px!important}
+ .patent-entry .patent-summary{margin:0 0 5px!important}
+}
