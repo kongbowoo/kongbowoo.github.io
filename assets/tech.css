@@ -144,3 +144,5 @@ table{border-collapse:collapse;max-width:100%}th,td{padding:9px 11px;border-bott
 
 .hero:not(:has(.hero-visual)){display:block;padding:44px 0 34px!important}.hero-meta{margin-top:18px!important;font-size:12px!important;color:#938b80!important}.hero-meta span{color:#b8ab9c}.page-hero{max-width:760px}.projects-section{max-width:100%}.projects-section .tools input{min-width:220px}.project-row[hidden]{display:none!important}
 @media(max-width:680px){.hero:not(:has(.hero-visual)){padding:34px 0 28px!important}.hero-meta{margin-top:12px!important}}
+
+.back-link+#lang{display:none!important}
