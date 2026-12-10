@@ -5,8 +5,8 @@
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.1.0/github-markdown.css">
   <meta name="description" content="John’s Tech Lab：网络安全研究、AI Agent、开源工程与技术知识库。"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Patent Archive | Tech Lab</title>
-<link rel="stylesheet" href="/assets/tech.css?v=11"><script defer src="/assets/tech.js?v=12"></script></head>
-<body><main><span class="eyebrow">INTELLECTUAL PROPERTY / ARCHIVE</span><h1>专利研究档案</h1><p>技术专利与研究成果索引。</p><p><label>检索专利 <input id="filter" placeholder="编号、名称、技术关键词"></label></p><output id="matches" aria-live="polite"></output></main>
+<link rel="stylesheet" href="/assets/tech.css?v=13"><script defer src="/assets/tech.js?v=12"></script></head>
+<body><main><span class="eyebrow">INTELLECTUAL PROPERTY / ARCHIVE</span><h1>专利研究档案</h1><p class="page-intro">按国内与海外文献分类浏览。保留公开编号、名称、技术摘要及日期，点击标题可查看原始文献。</p><p><label>检索专利 <input id="filter" placeholder="编号、名称、技术关键词"></label></p><output id="matches" aria-live="polite"></output></main>
   <div class="markdown-body" id="readme-content">
 # 📋个人专利
 
@@ -43,8 +43,39 @@
 
   </div>
   <script>
-    const content = document.getElementById('readme-content').innerHTML;
-    document.getElementById('readme-content').innerHTML = marked.parse(content);const input=document.getElementById("filter");function search(){const q=input.value.trim().toLowerCase();let n=0;document.querySelectorAll("tbody tr").forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);if(!row.hidden)n++});document.getElementById("matches").textContent=n+" results";}input.addEventListener("input",search);search();
-  </script>
+const source=document.getElementById('readme-content');
+source.innerHTML=marked.parse(source.innerHTML);
+const archive=document.createElement('div');archive.className='patent-archive';archive.id='patent-archive';
+const headings=Array.from(source.querySelectorAll('h2'));
+for(const heading of headings){
+ const table=heading.nextElementSibling;
+ if(!table||table.tagName!=='TABLE')continue;
+ const group=document.createElement('section');group.className='patent-group';
+ const title=document.createElement('h2');title.textContent=heading.textContent;group.append(title);
+ const rows=Array.from(table.querySelectorAll('tbody tr'));
+ for(const [i,row] of rows.entries()){
+  const cells=Array.from(row.children);
+  if(cells.length<4)continue;
+  const entry=document.createElement('article');entry.className='patent-entry';
+  const no=document.createElement('div');no.className='patent-no';no.textContent=String(i+1).padStart(2,'0');entry.append(no);
+  const content=document.createElement('div');
+  const name=document.createElement('h3');name.className='patent-title';name.innerHTML=cells[2].innerHTML;content.append(name);
+  const isDomestic=cells.length>=6;
+  if(isDomestic&&cells[3].textContent.trim()){
+   const summary=document.createElement('p');summary.className='patent-summary';summary.innerHTML=cells[3].innerHTML;content.append(summary);
+  }
+  const meta=document.createElement('div');meta.className='patent-meta';
+  const id=document.createElement('span');id.textContent=(isDomestic?'公开（公告）号：':'Publication No.: ')+cells[1].textContent.trim();meta.append(id);
+  const app=document.createElement('span');app.textContent=(isDomestic?'申请日：':'Application: ')+cells[isDomestic?4:3].textContent.trim();meta.append(app);
+  const pub=document.createElement('span');pub.textContent=(isDomestic?'公开日：':'Publication: ')+cells[isDomestic?5:4].textContent.trim();meta.append(pub);
+  content.append(meta);entry.append(content);group.append(entry);
+ }
+ archive.append(group);
+}
+source.hidden=true;source.after(archive);
+const input=document.getElementById('filter');
+function search(){const q=input.value.trim().toLocaleLowerCase();let n=0;archive.querySelectorAll('.patent-entry').forEach(entry=>{entry.hidden=!entry.textContent.toLocaleLowerCase().includes(q);if(!entry.hidden)n++});document.getElementById('matches').textContent=n+' 条文献';archive.querySelectorAll('.patent-group').forEach(group=>{group.hidden=!group.querySelector('.patent-entry:not([hidden])')})}
+input.addEventListener('input',search);search();
+</script>
 </body>
 </html>
