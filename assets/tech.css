@@ -275,3 +275,36 @@ section:not(.hero){margin:44px 0!important}
  .knowledge-layout{grid-template-columns:minmax(170px,.7fr) minmax(0,2fr);gap:22px}
 }
 @media(prefers-reduced-motion:reduce){.tech-nav,.tech-footer{backdrop-filter:none}}
+
+
+/* Patent archive: calmer title-to-divider rhythm */
+.patent-group h2{
+  margin:0 0 18px!important;
+  padding:0 0 15px!important;
+  line-height:1.3!important;
+  border-bottom:1px solid var(--line);
+}
+.patent-entry{
+  padding:17px 0 19px!important;
+}
+.patent-entry .patent-title{
+  margin:0 0 8px!important;
+  line-height:1.5!important;
+}
+.patent-entry .patent-summary{
+  margin:0 0 10px!important;
+  line-height:1.75!important;
+}
+.patent-entry .patent-meta{
+  padding-top:2px;
+}
+@media(max-width:680px){
+  .patent-group h2{
+    margin:0 0 14px!important;
+    padding:0 0 12px!important;
+    line-height:1.35!important;
+  }
+  .patent-entry{padding:15px 0 17px!important}
+  .patent-entry .patent-title{margin-bottom:7px!important}
+  .patent-entry .patent-summary{margin-bottom:8px!important}
+}
