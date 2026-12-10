@@ -6,7 +6,7 @@
 <meta name="description" content="John's Tech Lab 开源工程与项目作品集。">
 <title>项目与工程实践 | John's Tech Lab</title>
 <link rel="stylesheet" href="/assets/tech.css?v=14">
-<script defer src="/assets/tech.js?v=13"></script>
+<script defer src="/assets/tech.js?v=14"></script>
 </head>
 <body>
 <main>
@@ -59,7 +59,7 @@ function render(){
  }
  $('project-status').textContent=en?items.length+' projects':'显示 '+items.length+' 个项目';
 }
-$('lang').addEventListener('click',()=>{en=!en;$('lang').textContent=en?'中文':'English';render()});
+$('lang').addEventListener('click',()=>{en=!en;document.documentElement.lang=en?'en':'zh-CN';try{localStorage.setItem('lang',en?'en':'zh')}catch(e){};$('lang').textContent=en?'中文':'English';render()});
 $('project-search').addEventListener('input',render);
 $('project-category').addEventListener('change',render);
 render();
