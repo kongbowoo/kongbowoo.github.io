@@ -325,3 +325,29 @@ section:not(.hero){margin:44px 0!important}
   #list{grid-template-columns:minmax(0,1fr)!important}
   #list button{padding:10px 7px!important}
 }
+
+
+/* Clear separation between patent row dividers and the next linked title */
+.patent-entry{
+  display:grid!important;
+  align-items:start;
+  padding:22px 0 21px!important;
+  border-bottom:1px solid var(--line);
+}
+.patent-entry .patent-title{
+  display:block;
+  position:relative;
+  margin:2px 0 9px!important;
+  padding:0!important;
+  line-height:1.55!important;
+}
+.patent-entry .patent-title a{
+  display:inline;
+  line-height:inherit;
+  background:transparent;
+}
+.patent-entry .patent-summary{margin:0 0 10px!important}
+@media(max-width:680px){
+  .patent-entry{padding:18px 0 17px!important}
+  .patent-entry .patent-title{margin:2px 0 8px!important}
+}
