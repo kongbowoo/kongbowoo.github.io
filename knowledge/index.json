@@ -1,7 +1,7 @@
 [
   {
     "id": "dns-rsl",
-    "title": "DNS 随机子域名攻击：请求侧检测",
+    "title": "DNS 随机子域名攻击检测",
     "category": "DNS",
     "tags": [
       "DNS",
