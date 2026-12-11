@@ -1,12 +1,12 @@
 ---
-title: "DNS 随机子域名攻击：请求侧检测"
+title: "DNS 随机子域名攻击检测"
 category: "DNS"
 tags: ["DNS", "DDoS", "N-gram"]
 date: 2026-12-10
 status: draft
 ---
 
-# DNS 随机子域名攻击：请求侧检测
+# DNS 随机子域名攻击检测
 
 ## 核心原理
 
