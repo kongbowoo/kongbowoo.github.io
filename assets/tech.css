@@ -416,3 +416,18 @@ section:not(.hero){margin:44px 0!important}
 @media(max-width:680px){
   .skill-archive .skill-links{gap:7px;margin-top:10px}
 }
+
+
+/* Language switch: explicit CN / EN segmented control */
+.tech-nav .language-toggle,.tech-footer .language-toggle{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ min-width:66px;height:32px;padding:0 8px!important;
+ border:1px solid var(--line)!important;border-radius:4px!important;
+ background:var(--paper)!important;color:var(--muted)!important;
+ font:600 10px 'DM Mono',monospace!important;letter-spacing:.04em;
+}
+.language-toggle .lang-option{opacity:.48;transition:opacity .15s,color .15s}
+.language-toggle .lang-option.active{opacity:1;color:var(--accent);font-weight:700}
+.language-toggle .lang-separator{color:#c8bba9;font-weight:400}
+.language-toggle:hover{border-color:#c8b8a5!important}
+@media(max-width:680px){.tech-nav .language-toggle{min-width:66px;height:32px}}
