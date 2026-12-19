@@ -448,3 +448,42 @@ section:not(.hero){margin:44px 0!important}
  .skill-links a{min-height:32px}
 }
 @media(max-width:360px){.tech-nav{padding-left:10px;padding-right:10px;gap:6px}.tech-nav .brand{font-size:14px}main{padding-left:14px!important;padding-right:14px!important}}
+
+/* Fluid viewport layout: phones, landscape and compact tablets */
+img,video,svg{max-width:100%}
+figure{margin:0}
+@media(max-width:900px){
+ main{width:100%!important;padding-inline:clamp(12px,4vw,32px)!important}
+ .tech-nav{padding-inline:clamp(12px,3vw,28px)}
+ .hero,.knowledge-layout,.grid,.research-list{min-width:0}
+ .hero-copy,.hero-visual,.knowledge-sidebar,.project-main{min-width:0;max-width:100%}
+}
+@media(max-width:760px){
+ .hero,.knowledge-layout,.grid,.research-list{grid-template-columns:minmax(0,1fr)!important}
+ .hero-visual{grid-row:1;width:100%;height:clamp(140px,48vw,280px)}
+ .knowledge-sidebar{position:static}
+ .hero h1{font-size:clamp(25px,7vw,38px)!important;max-width:100%}
+ main>h1{font-size:clamp(26px,7vw,38px)!important;max-width:100%}
+ .section-heading h2{font-size:clamp(22px,5.8vw,30px)!important;max-width:100%}
+ .project-row{grid-template-columns:24px minmax(0,1fr)!important;gap:8px!important}
+ .project-row .project-link{grid-column:2;padding:4px 0!important;white-space:normal}
+ .projects-section .tools{display:flex;flex-wrap:wrap;max-width:100%}
+ .projects-section .tools input{flex:1 1 100%;min-width:0;width:100%}
+ .projects-section .tools select{flex:1 1 auto;min-width:0;max-width:100%}
+ #reader p,.patent-summary,.project-main p{font-size:clamp(13px,3.6vw,15px);overflow-wrap:anywhere}
+ #reader table{display:block;max-width:100%;overflow-x:auto}
+ #reader h1{font-size:clamp(18px,5.5vw,30px)!important}
+ .patent-meta{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:680px){
+ .tech-nav{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .tech-nav .brand{font-size:clamp(13px,4.2vw,17px);overflow:hidden;text-overflow:ellipsis}
+ .tech-nav .language-toggle{width:66px;flex:0 0 66px}
+ .tech-footer .footer-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .tech-footer .footer-nav a{font-size:clamp(9px,2.7vw,11px)!important}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .tech-nav{position:relative}
+ .tech-footer{position:static!important}
+ body{padding-bottom:0!important}
+}
