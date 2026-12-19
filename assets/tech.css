@@ -431,3 +431,20 @@ section:not(.hero){margin:44px 0!important}
 .language-toggle .lang-separator{color:#c8bba9;font-weight:400}
 .language-toggle:hover{border-color:#c8b8a5!important}
 @media(max-width:680px){.tech-nav .language-toggle{min-width:66px;height:32px}}
+
+/* Mobile usability refinement */
+@media(max-width:680px){
+ .tech-nav .brand{min-width:0;font-size:16px;flex:1 1 auto}
+ .tech-nav .language-toggle{flex:0 0 66px;min-height:40px}
+ .tech-nav .nav-toggle{flex:0 0 40px;min-height:40px;margin-left:0}
+ .tech-nav.is-open a:not(.brand){order:4;min-height:44px}
+ main,.knowledge-layout,.project-list,.patent-archive,#reader{min-width:0;max-width:100%}
+ input,select,textarea{font-size:16px!important;min-height:44px}
+ #list button,.category-nav button{min-height:44px}
+ #reader pre{overflow-x:auto;max-width:100%}
+ #reader img{max-width:100%;height:auto}
+ .tech-footer .footer-nav a{min-height:44px}
+ .project-main h3,.patent-title{overflow-wrap:anywhere}
+ .skill-links a{min-height:32px}
+}
+@media(max-width:360px){.tech-nav{padding-left:10px;padding-right:10px;gap:6px}.tech-nav .brand{font-size:14px}main{padding-left:14px!important;padding-right:14px!important}}
