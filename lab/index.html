@@ -4,23 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="John's Tech Lab 开源工程与项目作品集。">
-<title>项目与工程实践 | John's Tech Lab</title>
-<link rel="stylesheet" href="/assets/tech.css?v=29">
-<script defer src="/assets/tech.js?v=17"></script>
+<title>项目与工程实践 | John's Tech Lab</title><link rel="icon" type="image/svg+xml" href="/assets/icon.svg"><link rel="canonical" href="https://kongbowoo.github.io/lab/"><meta property="og:type" content="website"><meta property="og:title" content="John's Tech Lab"><meta property="og:url" content="https://kongbowoo.github.io/lab/"><meta property="og:description" content="Independent technology research, cybersecurity and open-source engineering.">
+<link rel="stylesheet" href="/assets/tech.css?v=60">
+<script defer src="/assets/tech.js?v=60"></script>
 </head>
 <body>
 <main>
 <a href="/" class="back-link">← John's Tech Lab</a> <button id="lang" type="button">English</button>
 <section class="hero page-hero">
 <span class="eyebrow">ENGINEERING / OPEN SOURCE</span>
-<h1>项目与工程实践</h1>
-<p>从研究原型到可运行工具，记录持续建设中的开源项目、工程实践与技术成果。</p>
+<h1 data-zh="项目与工程实践" data-en="Projects & engineering">项目与工程实践</h1>
+<p data-zh="从研究原型到可运行工具，记录持续建设中的开源项目、工程实践与技术成果。" data-en="From research prototypes to practical tools: open-source projects and engineering work.">从研究原型到可运行工具，记录持续建设中的开源项目、工程实践与技术成果。</p>
 </section>
 <section class="projects-section">
 <div class="section-heading">
 <span class="eyebrow">SELECTED WORK / 项目档案</span>
-<h2>开源项目</h2>
-<p>每个项目独立呈现技术定位、主要内容与代码仓库，保持清晰的阅读节奏。</p>
+<h2 data-zh="开源项目" data-en="Open-source projects">开源项目</h2>
+<p data-zh="每个项目独立呈现技术定位、主要内容与代码仓库，保持清晰的阅读节奏。" data-en="Explore each project’s purpose, technical focus and source repository.">每个项目独立呈现技术定位、主要内容与代码仓库，保持清晰的阅读节奏。</p>
 </div>
 <div class="tools">
 <input id="project-search" type="search" placeholder="搜索项目名称、技术或分类…" aria-label="搜索项目">
@@ -41,7 +41,7 @@ const projects=[
 {category:"SKILLS",name:"Research Paper Analyst",zh:"论文分析技能",desc:"AI-assisted technical paper analysis.",zhDesc:"AI 辅助技术论文阅读与分析。",stack:"Research · AI · Skills",repo:"research-paper-analyst"},
 {category:"LEARNING",name:"TOEIC Vocabulary Novel",zh:"托业词汇小说",desc:"Learn vocabulary through stories.",zhDesc:"通过双语小说学习英语词汇。",stack:"English · Vocabulary · Learning",repo:"toeic-vocabulary-novel"}
 ];
-let en=false;
+let en=false;try{en=localStorage.getItem("lang")==="en"}catch(e){}document.documentElement.lang=en?"en":"zh-CN";
 const $=id=>document.getElementById(id);
 function render(){
  const q=$('project-search').value.trim().toLowerCase(),cat=$('project-category').value;
