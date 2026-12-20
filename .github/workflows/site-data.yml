@@ -31,7 +31,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add knowledge/articles.json knowledge/index.json data/stats.json data/search.json data/github-metrics.json data/repository-candidates.json feed.xml
+          git add knowledge/articles.json knowledge/index.json data/stats.json data/search.json data/github-metrics.json data/repository-candidates.json feed.xml index.html lab/index.html knowledge/index.html patents/index.html
           if ! git diff --cached --quiet; then
             git commit -m "chore: regenerate public site data"
             git push
