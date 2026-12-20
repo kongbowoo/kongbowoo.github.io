@@ -81,3 +81,27 @@ if os.getenv("SYNC_GITHUB")=="1":
         print("GitHub sync unavailable; keeping previous snapshot:",type(exc).__name__)
         raise
 print(f"Built {len(projects)} projects, {len(notes)} articles, {len(patents)} patent publications")
+
+
+# Generate resilient page snapshots from the same authoritative data.
+from html import escape
+def esc(v): return escape(str(v),quote=True)
+def replace_block(path,key,content):
+    target=ROOT/path
+    source=target.read_text(encoding="utf-8")
+    start="<!-- BEGIN GENERATED "+key+" -->"
+    end="<!-- END GENERATED "+key+" -->"
+    assert source.count(start)==source.count(end)==1,path
+    a=source.index(start)+len(start)
+    b=source.index(end,a)
+    target.write_text(source[:a]+content+source[b:],encoding="utf-8")
+rows=[]
+for i,p in enumerate(projects,1):
+    rows.append(f'<article class="project-row"><span class="project-index">{i:02d}</span><div class="project-main"><span class="eyebrow">{esc(p["category"]+" / "+p["stack"])}</span><h3 data-zh="{esc(p["zh"])}" data-en="{esc(p["name"])}">{esc(p["zh"])}</h3><p data-zh="{esc(p["zhDesc"])}" data-en="{esc(p["desc"])}">{esc(p["zhDesc"])}</p></div><a class="project-link" href="https://github.com/kongbowoo/{esc(p["repo"])}" data-zh="查看项目 ↗" data-en="View repository ↗">查看项目 ↗</a></article>')
+for path in ("index.html","lab/index.html"):
+    replace_block(path,"PROJECTS","".join(rows))
+def snapshot(data):
+    return json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
+replace_block("knowledge/index.html","ARTICLES",'<script type="application/json" id="article-snapshot">'+snapshot(notes)+'</script>')
+replace_block("patents/index.html","PATENTS",'<script type="application/json" id="patent-snapshot">'+snapshot(patents)+'</script>')
+print("Generated page fallback snapshots")
