@@ -1,0 +1,56 @@
+[
+  {
+    "category": "SECURITY",
+    "name": "DDoS Defense Lab",
+    "zh": "DDoS 防护实验室",
+    "desc": "DDoS detection and mitigation visualization.",
+    "zhDesc": "DDoS 检测与防御可视化实验。",
+    "stack": "Security · DDoS · Visualization",
+    "repo": "ddos-defense-lab"
+  },
+  {
+    "category": "AI",
+    "name": "Cybersecurity Agent",
+    "zh": "网络安全 Agent",
+    "desc": "Build practical security agents.",
+    "zhDesc": "网络安全智能体学习与实战。",
+    "stack": "Python · Agent · MCP",
+    "repo": "cybersec-agent"
+  },
+  {
+    "category": "NETWORK",
+    "name": "Traffic Analyzer",
+    "zh": "流量分析平台",
+    "desc": "Modular DPDK traffic analysis.",
+    "zhDesc": "模块化 DPDK 网络流量分析。",
+    "stack": "C++ · DPDK · Network",
+    "repo": "traffic-analyzer"
+  },
+  {
+    "category": "NETWORK",
+    "name": "PCAP Analyzer",
+    "zh": "报文分析工具",
+    "desc": "Packet capture analysis tools.",
+    "zhDesc": "网络报文捕获与分析工具。",
+    "stack": "Python · PCAP · Protocols",
+    "repo": "pcap-analyzer"
+  },
+  {
+    "category": "SKILLS",
+    "name": "Research Paper Analyst",
+    "zh": "论文分析技能",
+    "desc": "AI-assisted technical paper analysis.",
+    "zhDesc": "AI 辅助技术论文阅读与分析。",
+    "stack": "Research · AI · Skills",
+    "repo": "research-paper-analyst"
+  },
+  {
+    "category": "LEARNING",
+    "name": "TOEIC Vocabulary Novel",
+    "zh": "托业词汇小说",
+    "desc": "Learn vocabulary through stories.",
+    "zhDesc": "通过双语小说学习英语词汇。",
+    "stack": "English · Vocabulary · Learning",
+    "repo": "toeic-vocabulary-novel"
+  }
+]
