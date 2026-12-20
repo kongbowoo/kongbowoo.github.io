@@ -10,7 +10,7 @@
 </head>
 <body>
 <main>
-<a href="/" class="back-link">← John's Tech Lab</a> <button id="lang" type="button">English</button>
+<a href="/" class="back-link">← John's Tech Lab</a> 
 <section class="hero page-hero">
 <span class="eyebrow">ENGINEERING / OPEN SOURCE</span>
 <h1 data-zh="项目与工程实践" data-en="Projects & engineering">项目与工程实践</h1>
@@ -32,37 +32,6 @@
 <div class="project-list" id="project-list"></div>
 </section>
 </main>
-<script>
-const projects=[
-{category:"SECURITY",name:"DDoS Defense Lab",zh:"DDoS 防护实验室",desc:"DDoS detection and mitigation visualization.",zhDesc:"DDoS 检测与防御可视化实验。",stack:"Security · DDoS · Visualization",repo:"ddos-defense-lab"},
-{category:"AI",name:"Cybersecurity Agent",zh:"网络安全 Agent",desc:"Build practical security agents.",zhDesc:"网络安全智能体学习与实战。",stack:"Python · Agent · MCP",repo:"cybersec-agent"},
-{category:"NETWORK",name:"Traffic Analyzer",zh:"流量分析平台",desc:"Modular DPDK traffic analysis.",zhDesc:"模块化 DPDK 网络流量分析。",stack:"C++ · DPDK · Network",repo:"traffic-analyzer"},
-{category:"NETWORK",name:"PCAP Analyzer",zh:"报文分析工具",desc:"Packet capture analysis tools.",zhDesc:"网络报文捕获与分析工具。",stack:"Python · PCAP · Protocols",repo:"pcap-analyzer"},
-{category:"SKILLS",name:"Research Paper Analyst",zh:"论文分析技能",desc:"AI-assisted technical paper analysis.",zhDesc:"AI 辅助技术论文阅读与分析。",stack:"Research · AI · Skills",repo:"research-paper-analyst"},
-{category:"LEARNING",name:"TOEIC Vocabulary Novel",zh:"托业词汇小说",desc:"Learn vocabulary through stories.",zhDesc:"通过双语小说学习英语词汇。",stack:"English · Vocabulary · Learning",repo:"toeic-vocabulary-novel"}
-];
-let en=false;try{en=localStorage.getItem("lang")==="en"}catch(e){}document.documentElement.lang=en?"en":"zh-CN";
-const $=id=>document.getElementById(id);
-function render(){
- const q=$('project-search').value.trim().toLowerCase(),cat=$('project-category').value;
- const items=projects.filter(p=>(!cat||p.category===cat)&&[p.name,p.zh,p.desc,p.zhDesc,p.stack,p.category].join(' ').toLowerCase().includes(q));
- $('project-list').replaceChildren();
- for(const [i,p] of items.entries()){
-  const row=document.createElement('article');row.className='project-row';
-  const no=document.createElement('span');no.className='project-index';no.textContent=String(projects.indexOf(p)+1).padStart(2,'0');row.append(no);
-  const body=document.createElement('div');body.className='project-main';
-  const eyebrow=document.createElement('span');eyebrow.className='eyebrow';eyebrow.textContent=p.category+' / '+p.stack;body.append(eyebrow);
-  const title=document.createElement('h3');title.textContent=en?p.name:p.zh;body.append(title);
-  const desc=document.createElement('p');desc.textContent=en?p.desc:p.zhDesc;body.append(desc);row.append(body);
-  const link=document.createElement('a');link.className='project-link';link.href='https://github.com/kongbowoo/'+p.repo;link.target='_blank';link.rel='noopener';link.textContent=en?'View repository ↗':'查看 GitHub 仓库 ↗';row.append(link);
-  $('project-list').append(row);
- }
- $('project-status').textContent=en?items.length+' projects':'显示 '+items.length+' 个项目';
-}
-$('lang').addEventListener('click',()=>{en=!en;document.documentElement.lang=en?'en':'zh-CN';try{localStorage.setItem('lang',en?'en':'zh')}catch(e){};$('lang').textContent=en?'中文':'English';render()});
-$('project-search').addEventListener('input',render);
-$('project-category').addEventListener('change',render);
-render();
-</script>
+<script defer src="/assets/projects.js?v=61"></script>
 </body>
 </html>
