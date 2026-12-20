@@ -1,1 +1,38 @@
-{}
+{
+  "cybersec-agent": {
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "language": "Python",
+    "pushed_at": "2026-12-15T07:20:23Z"
+  },
+  "ddos-defense-lab": {
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "language": "JavaScript",
+    "pushed_at": "2026-12-14T04:18:11Z"
+  },
+  "pcap-analyzer": {
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "language": "Go",
+    "pushed_at": "2026-12-11T04:00:40Z"
+  },
+  "research-paper-analyst": {
+    "stargazers_count": 1,
+    "forks_count": 0,
+    "language": null,
+    "pushed_at": "2026-12-04T08:22:50Z"
+  },
+  "toeic-vocabulary-novel": {
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "language": "Python",
+    "pushed_at": "2026-12-18T03:44:40Z"
+  },
+  "traffic-analyzer": {
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "language": "C",
+    "pushed_at": "2026-12-15T06:30:48Z"
+  }
+}

@@ -7,7 +7,9 @@
       "DNS",
       "DDoS",
       "N-gram"
-    ]
+    ],
+    "date": "2026-12-10",
+    "status": "draft"
   },
   {
     "id": "http2",
@@ -16,7 +18,9 @@
     "tags": [
       "HTTP/2",
       "协议安全"
-    ]
+    ],
+    "date": "2026-12-10",
+    "status": "draft"
   },
   {
     "id": "agent-cost",
@@ -26,7 +30,9 @@
       "Agent",
       "API",
       "LLM"
-    ]
+    ],
+    "date": "2026-12-10",
+    "status": "draft"
   },
   {
     "id": "pqc-tls",
@@ -36,6 +42,8 @@
       "TLS",
       "PQC",
       "QUIC"
-    ]
+    ],
+    "date": "2026-12-10",
+    "status": "draft"
   }
 ]
