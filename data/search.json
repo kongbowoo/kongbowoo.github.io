@@ -14,10 +14,10 @@
     "kind": "project"
   },
   {
-    "title": "流量分析平台",
-    "title_en": "Traffic Analyzer",
-    "text": "Modular DPDK traffic analysis. 模块化 DPDK 网络流量分析。 C++ · DPDK · Network",
-    "url": "https://github.com/kongbowoo/traffic-analyzer",
+    "title": "流量检测与防御引擎",
+    "title_en": "TrafficGuard",
+    "text": "Traffic detection and defense with DPDK and libpcap. 基于 DPDK 和 libpcap 的网络流量检测与防御项目。 C · DPDK · libpcap",
+    "url": "https://github.com/kongbowoo/traffic-guard",
     "kind": "project"
   },
   {

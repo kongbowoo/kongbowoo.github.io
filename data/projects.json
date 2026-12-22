@@ -19,12 +19,12 @@
   },
   {
     "category": "NETWORK",
-    "name": "Traffic Analyzer",
-    "zh": "流量分析平台",
-    "desc": "Modular DPDK traffic analysis.",
-    "zhDesc": "模块化 DPDK 网络流量分析。",
-    "stack": "C++ · DPDK · Network",
-    "repo": "traffic-analyzer"
+    "name": "TrafficGuard",
+    "zh": "流量检测与防御引擎",
+    "desc": "Traffic detection and defense with DPDK and libpcap.",
+    "zhDesc": "基于 DPDK 和 libpcap 的网络流量检测与防御项目。",
+    "stack": "C · DPDK · libpcap",
+    "repo": "traffic-guard"
   },
   {
     "category": "NETWORK",
