@@ -1,51 +1,9 @@
 [
   {
-    "name": "blog",
-    "html_url": "https://github.com/kongbowoo/blog",
-    "description": "Just a test project",
-    "language": "Jupyter Notebook",
-    "pushed_at": "2026-12-22T03:22:12Z"
-  },
-  {
     "name": "math-explorer",
     "html_url": "https://github.com/kongbowoo/math-explorer",
     "description": null,
     "language": "JavaScript",
     "pushed_at": "2026-12-19T04:22:04Z"
-  },
-  {
-    "name": "mcp-monitor",
-    "html_url": "https://github.com/kongbowoo/mcp-monitor",
-    "description": "一个用于监控 MCP工具在 Claude Code 中调用关系的系统。",
-    "language": "JavaScript",
-    "pushed_at": "2026-06-03T04:11:47Z"
-  },
-  {
-    "name": "mp3-tagger",
-    "html_url": "https://github.com/kongbowoo/mp3-tagger",
-    "description": null,
-    "language": "Python",
-    "pushed_at": "2026-06-01T03:41:44Z"
-  },
-  {
-    "name": "protocol-explorer",
-    "html_url": "https://github.com/kongbowoo/protocol-explorer",
-    "description": null,
-    "language": "TypeScript",
-    "pushed_at": "2026-11-12T00:51:37Z"
-  },
-  {
-    "name": "shici-xiao-shuyuan",
-    "html_url": "https://github.com/kongbowoo/shici-xiao-shuyuan",
-    "description": null,
-    "language": "JavaScript",
-    "pushed_at": "2026-12-14T02:58:54Z"
-  },
-  {
-    "name": "tech-explainer",
-    "html_url": "https://github.com/kongbowoo/tech-explainer",
-    "description": "将专家级技术材料转化为准确、易懂、可追溯的多语言技术讲解。",
-    "language": "Python",
-    "pushed_at": "2026-12-14T03:42:39Z"
   }
 ]
