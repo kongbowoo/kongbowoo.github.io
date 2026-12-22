@@ -3,54 +3,108 @@
     "category": "SECURITY",
     "name": "DDoS Defense Lab",
     "zh": "DDoS 防护实验室",
-    "desc": "DDoS detection and mitigation visualization.",
-    "zhDesc": "DDoS 检测与防御可视化实验。",
+    "desc": "Interactive bilingual classroom with 15 simulated DDoS scenarios, mitigation comparisons and deployment walkthroughs.",
+    "zhDesc": "支持 15 种模拟 DDoS 场景、中英文交互时序、防护效果对比及部署架构教学。",
     "stack": "Security · DDoS · Visualization",
     "repo": "ddos-defense-lab"
   },
   {
     "category": "AI",
-    "name": "Cybersecurity Agent",
+    "name": "CyberSec Agent",
     "zh": "网络安全 Agent",
-    "desc": "Build practical security agents.",
-    "zhDesc": "网络安全智能体学习与实战。",
-    "stack": "Python · Agent · MCP",
+    "desc": "Read-only LangGraph security analysis agent using simulated telemetry and deterministic detection.",
+    "zhDesc": "基于 LangGraph 的只读网络安全分析 Agent，支持模拟遥测、确定性检测、FastAPI 与 CLI。",
+    "stack": "Python · LangGraph · FastAPI",
     "repo": "cybersec-agent"
   },
   {
     "category": "NETWORK",
     "name": "TrafficGuard",
     "zh": "流量检测与防御引擎",
-    "desc": "Traffic detection and defense with DPDK and libpcap.",
-    "zhDesc": "基于 DPDK 和 libpcap 的网络流量检测与防御项目。",
-    "stack": "C · DPDK · libpcap",
+    "desc": "C-based DPDK/libpcap traffic analysis engine with JA4, DNS/TLS statistics and a management console; inline forwarding is planned.",
+    "zhDesc": "支持 DPDK/libpcap 镜像采集、JA4 指纹、DNS/TLS 分析及管理控制台；直路转发仍在规划。配套 48 章 DPDK 中文教材。",
+    "stack": "C · DPDK · libpcap · TimescaleDB",
     "repo": "traffic-guard"
   },
   {
     "category": "NETWORK",
     "name": "PCAP Analyzer",
     "zh": "报文分析工具",
-    "desc": "Packet capture analysis tools.",
-    "zhDesc": "网络报文捕获与分析工具。",
-    "stack": "Python · PCAP · Protocols",
+    "desc": "PCAP/PCAPNG analysis, bidirectional sessions, protocol decoding, security detection and packet evidence.",
+    "zhDesc": "支持 PCAP/PCAPNG 离线分析、双向会话、协议解码、安全检测及原始报文证据回溯。",
+    "stack": "Go · SQLite · Vue 3 · TypeScript · ECharts",
     "repo": "pcap-analyzer"
   },
   {
     "category": "SKILLS",
     "name": "Research Paper Analyst",
     "zh": "论文分析技能",
-    "desc": "AI-assisted technical paper analysis.",
-    "zhDesc": "AI 辅助技术论文阅读与分析。",
-    "stack": "Research · AI · Skills",
+    "desc": "v2.0.0 multilingual research workflow for evidence extraction, experiment design and technical synthesis.",
+    "zhDesc": "v2.0.0 多语言论文研究技能，覆盖证据提取、跨论文综合、实验设计与创新分析。",
+    "stack": "Research · AI Skills · v2.0.0",
     "repo": "research-paper-analyst"
   },
   {
     "category": "LEARNING",
     "name": "TOEIC Vocabulary Novel",
     "zh": "托业词汇小说",
-    "desc": "Learn vocabulary through stories.",
-    "zhDesc": "通过双语小说学习英语词汇。",
+    "desc": "Bilingual workplace romance for intermediate learners targeting TOEIC 750; planned 60 chapters and 2,500 headwords.",
+    "zhDesc": "面向 TOEIC 750 的双语职场爱情小说，规划 60 章、2500 个核心词汇。",
     "stack": "English · Vocabulary · Learning",
     "repo": "toeic-vocabulary-novel"
+  },
+  {
+    "category": "SKILLS",
+    "name": "Tech Explainer",
+    "zh": "技术讲解技能",
+    "desc": "v2.1.0 multilingual technical explanation with source traceability, diagrams and seven-dimensional review.",
+    "zhDesc": "v2.1.0 多语言技术讲解技能，支持源文档回指、术语治理、技术配图和七维质量评审。",
+    "stack": "AI Skills · Documentation · v2.1.0",
+    "repo": "tech-explainer"
+  },
+  {
+    "category": "AI",
+    "name": "MCP Monitor",
+    "zh": "MCP 工具调用监控",
+    "desc": "Claude Code hooks for tool-call tracking, relationship visualization and reporting.",
+    "zhDesc": "基于 Claude Code Hooks 记录 MCP 工具调用、可视化调用关系并生成统计报告。",
+    "stack": "MCP · Claude Code · Node.js",
+    "repo": "mcp-monitor"
+  },
+  {
+    "category": "LEARNING",
+    "name": "Poetry Academy",
+    "zh": "诗词小书院",
+    "desc": "Chinese poetry learning and quizzes covering 172 works across school levels.",
+    "zhDesc": "收录 172 篇中小学诗词，支持国风插画、背诵、随堂测验和学习记录。",
+    "stack": "Education · Poetry · Web",
+    "repo": "shici-xiao-shuyuan"
+  },
+  {
+    "category": "LEARNING",
+    "name": "Technical Notes",
+    "zh": "技术学习笔记",
+    "desc": "Notes on network security, performance optimization, development and learning resources.",
+    "zhDesc": "网络安全、性能优化、开发技术与学习资源的公开技术笔记。",
+    "stack": "Markdown · Knowledge Base",
+    "repo": "blog"
+  },
+  {
+    "category": "NETWORK",
+    "name": "AAD TOA",
+    "zh": "高防 TOA 内核模块",
+    "desc": "Server-side original client address extraction for AAD proxy deployments.",
+    "zhDesc": "面向高防回源场景的真实客户端地址解析内核模块，支持多个 Linux/FreeBSD 版本。",
+    "stack": "C · TCP · Linux · FreeBSD",
+    "repo": "huaweicloud-tool-aad-toa"
+  },
+  {
+    "category": "LEARNING",
+    "name": "MP3 Tagger",
+    "zh": "MP3 标签整理工具",
+    "desc": "Batch MP3 metadata cleanup, preview and optional backup.",
+    "zhDesc": "支持 MP3 标签整理、批量重命名、预览与可选备份。",
+    "stack": "Python · MusicBrainz · GUI",
+    "repo": "mp3-tagger"
   }
 ]
