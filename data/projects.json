@@ -73,12 +73,12 @@
   },
   {
     "category": "LEARNING",
-    "name": "Poetry Academy",
-    "zh": "诗词小书院",
-    "desc": "Chinese poetry learning and quizzes covering 172 works across school levels.",
-    "zhDesc": "收录 172 篇中小学诗词，支持国风插画、背诵、随堂测验和学习记录。",
-    "stack": "Education · Poetry · Web",
-    "repo": "shici-xiao-shuyuan"
+    "name": "Shiwenguan",
+    "zh": "诗文馆",
+    "desc": "Learn 177 works of Chinese poetry and classical prose with optional tonal pinyin, recitation practice and lesson quizzes.",
+    "zhDesc": "收录 177 篇中小学诗词与古文，支持逐字带声调拼音、挖空背诵和每篇 5 题随堂测验。",
+    "stack": "Education · Poetry & Prose · Web",
+    "repo": "shiwenguan"
   },
   {
     "category": "LEARNING",

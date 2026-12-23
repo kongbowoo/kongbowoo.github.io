@@ -56,10 +56,10 @@
     "kind": "project"
   },
   {
-    "title": "诗词小书院",
-    "title_en": "Poetry Academy",
-    "text": "Chinese poetry learning and quizzes covering 172 works across school levels. 收录 172 篇中小学诗词，支持国风插画、背诵、随堂测验和学习记录。 Education · Poetry · Web",
-    "url": "https://github.com/kongbowoo/shici-xiao-shuyuan",
+    "title": "诗文馆",
+    "title_en": "Shiwenguan",
+    "text": "Learn 177 works of Chinese poetry and classical prose with optional tonal pinyin, recitation practice and lesson quizzes. 收录 177 篇中小学诗词与古文，支持逐字带声调拼音、挖空背诵和每篇 5 题随堂测验。 Education · Poetry & Prose · Web",
+    "url": "https://github.com/kongbowoo/shiwenguan",
     "kind": "project"
   },
   {
