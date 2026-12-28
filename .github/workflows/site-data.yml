@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'knowledge/articles/**'
+      - 'knowledge/blog-snapshot.json'
+      - 'knowledge/blog-assets/**'
+      - 'scripts/sync_blog.py'
       - 'data/projects.json'
       - 'data/patents.json'
       - 'data/published-articles.json'

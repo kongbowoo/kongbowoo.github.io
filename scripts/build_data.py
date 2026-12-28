@@ -43,6 +43,15 @@ for ident in approved:
     tags=json.loads(fields["tags"])
     assert isinstance(tags,list) and all(isinstance(x,str) for x in tags)
     notes.append(dict(id=ident,title=value("title"),category=value("category"),tags=tags,date=value("date"),status=value("status"),body=body))
+# Import only the checked public blog snapshot; preserve existing site notes.
+if (ROOT/"knowledge/blog-snapshot.json").is_file():
+    imported=read("knowledge/blog-snapshot.json")
+    for n in imported:
+        assert re.fullmatch(r"blog-[a-z0-9-]+",n["id"]) and n["status"]=="published"
+        assert n["source_url"].startswith("https://github.com/kongbowoo/blog/blob/master/")
+        assert all((ROOT/path.lstrip("/")).is_file() for path in re.findall(r"!\[[^\]]*\]\((/knowledge/blog-assets/[^)]+)\)",n["body"]))
+    notes.extend(imported)
+assert len({n["id"] for n in notes})==len(notes)
 write("knowledge/articles.json",notes)
 write("knowledge/index.json",[{k:v for k,v in n.items() if k!="body"} for n in notes])
 write("data/stats.json",dict(projects=len(projects),articles=len(notes),patents=len(patents)))
