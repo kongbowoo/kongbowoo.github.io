@@ -129,5 +129,320 @@
     "status": "published",
     "body": "---\ntitle: \"Supabase RLS 与跨设备同步：身份隔离、并发冲突和删除一致性\"\ncategory: \"开发技术\"\ntags: [\"Supabase\", \"PostgreSQL\", \"RLS\", \"跨设备同步\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: supabase-rls-device-sync\n---\n\n# Supabase RLS 与跨设备同步：身份隔离、并发冲突和删除一致性\n\n## 一、从本地存储走向云端同步\n\n静态 Web 应用可以将学习进度、收藏和笔记保存在浏览器中，但本地记录不会自然同步到其他设备。使用 Supabase Auth 和 PostgreSQL 可以实现云端持久化：Auth 确认用户身份，数据库保存状态，RLS（Row Level Security，行级安全）限制每个用户能读写的记录。同步协议则独立负责版本冲突、重试与删除。\n\n![两个设备经身份验证与 RLS 异步读取和提交用户状态](/knowledge/blog-assets/supabase-rls-device-sync/supabase-rls-device-sync.svg)\n\n## 二、认证与授权的边界\n\n浏览器中的可发布 API key 只代表应用访问级别，不能替代用户身份。登录后，请求携带用户的有效访问令牌，数据库通过 `auth.uid()` 获取身份。在暴露的数据表上同时设置 SQL grants 和 RLS：grants 控制能否执行某种操作，RLS 决定能访问哪些行。不能仅依靠页面隐藏、客户端过滤或用户自行填写的 ID 隔离账户。\n\n高权限服务密钥可以绕过 RLS，必须留在受控后端，不能进入前端构建产物。跨设备记录必须以经过验证的账户为边界；游客记录在本地保存，只有用户明确迁移时才进入登录账户。\n\n## 三、最小数据模型及访问策略\n\n以下是独立演示表，适用于用户仅管理自己记录的简单笔记应用。请在测试项目中检查 grants、策略和访问路径后再接入生产。\n\n```sql\ncreate table public.sync_notes_demo (\n  owner_id uuid not null references auth.users(id) on delete cascade,\n  item_id uuid not null,\n  content text not null,\n  revision bigint not null default 1 check (revision > 0),\n  deleted boolean not null default false,\n  primary key (owner_id, item_id)\n);\n\nalter table public.sync_notes_demo enable row level security;\nrevoke all on public.sync_notes_demo from anon, authenticated;\ngrant select, insert, update on public.sync_notes_demo to authenticated;\n\ncreate policy read_own on public.sync_notes_demo\n  for select to authenticated\n  using (owner_id = (select auth.uid()));\n\ncreate policy create_own on public.sync_notes_demo\n  for insert to authenticated\n  with check (owner_id = (select auth.uid()));\n\ncreate policy change_own on public.sync_notes_demo\n  for update to authenticated\n  using (owner_id = (select auth.uid()))\n  with check (owner_id = (select auth.uid()));\n```\n\n这里没有给普通用户物理删除权限，使用 deleted 标记表示逻辑删除。UPDATE 的 USING 校验旧记录，WITH CHECK 校验修改后的记录，避免把记录所有权改给另一账户。RLS 只是账户隔离，不自动限制同一个用户如何修改 revision；若 revision 是业务完整性约束，必须由受控服务端接口或数据库 RPC 执行固定的版本递增和状态转换，收回直接修改相关字段的权限。本示例未实现该完整 RPC。\n\n## 四、版本号、并发与重试\n\n假设设备 A 和设备 B 同时读取 revision=7。A 修改成功后版本变为 8；B 仍依据 7 提交，必须识别冲突，而不是无条件覆盖。服务端可在单条原子 UPDATE 中检查预期旧版本：\n\n```sql\n-- 由可信的同步服务以参数化方式执行；变量对应请求参数\nupdate public.sync_notes_demo\nset content = $1, revision = revision + 1\nwhere owner_id = $2 and item_id = $3\n  and revision = $4 and deleted = false\nreturning item_id, revision, content, deleted;\n```\n\n返回一行代表发生了更新，零行则表示记录不存在、无权限、已删除或版本不匹配，不能直接假定一定是冲突。服务端应验证身份、在相应访问权限下重新读取并以不泄露他人资源存在性的方式返回结果。创建、更新、删除都需要单独定义状态转换。\n\n| 情况 | 处理方式 |\n| --- | --- |\n| 相同版本的两个更新 | 一个成功，另一方重新读取并合并或提示冲突 |\n| 离线后恢复连接 | 按持久化操作队列提交，以服务端版本为准 |\n| 请求超时且提交结果未知 | 使用稳定操作 ID 查询/重试；服务端持久化去重结果 |\n| 删除后另一台设备回连 | 删除标记参与版本检查，阻止旧副本覆盖 |\n| 游客切换为登录态 | 明确迁移范围，记录归属确认后合并 |\n\n操作 ID 的唯一约束与业务更新应在同一事务中实施，不能单靠客户端判断重复。同步游标如果基于时间戳，还需处理同一时间戳的多条记录和服务端顺序，不能简单以设备本地时钟判定新旧。\n\n## 五、验收测试与工程边界\n\n使用独立的测试项目与虚拟账户设计以下用例：\n\n- 账户 A 无法读取、插入或修改归属账户 B 的记录；未登录访问被拒绝。\n- 双设备使用同一旧版本更新时，不发生静默数据覆盖。\n- 删除后模拟离线设备回连，已删除记录不会复活。\n- 断网、超时、重试、重新登录不产生重复记录。\n- 游客迁移失败可恢复，迁移不会把前一登录账户的数据传给另一账户。\n- 检查浏览器构建产物和日志，不包含高权限凭据。\n\n本文是独立的通用架构说明，SQL 按 PostgreSQL 和 Supabase 文档复核，未连接任何真实用户数据库执行。RLS 策略必须与数据库权限、服务端身份、RPC 安全和项目级测试共同落实；没有声称已实现完整的跨设备同步系统。\n\n## 参考资料\n\n- [Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)\n- [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)\n- [PostgreSQL UPDATE](https://www.postgresql.org/docs/current/sql-update.html)\n",
     "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/Supabase-RLS%E4%B8%8E%E8%B7%A8%E8%AE%BE%E5%A4%87%E5%90%8C%E6%AD%A5.md"
+  },
+  {
+    "id": "blog-python-typing-runtime-validation",
+    "title": "Python 类型注解：静态检查与运行时验证的区别",
+    "category": "开发技术",
+    "tags": [
+      "Python",
+      "typing",
+      "Pydantic"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"Python 类型注解：静态检查与运行时验证的区别\"\ncategory: \"开发技术\"\ntags: [\"Python\", \"typing\", \"Pydantic\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: python-typing-runtime-validation\n---\n\n# Python 类型注解：静态检查与运行时验证的区别\n\n## 一、为什么需要类型注解\n\nPython 的动态类型允许函数接收不同对象。类型注解把预期输入、输出和结构写入程序接口，有助于 IDE 补全、重构与静态检查。注解本身不会普遍强制运行时类型：一个带 int 注解的函数通常依然能接收字符串，直到实际操作失败或显式验证。\n\n![类型契约、静态检查和运行时入口的职责](/knowledge/blog-assets/python-typing-runtime-validation/python-typing-runtime-validation.svg)\n\n## 二、常用类型与选择\n\n| 表达 | 用途 |\n| --- | --- |\n| list[str] | 元素为字符串的列表 |\n| str &#124; None | 可能为空的字符串（Python 3.10+） |\n| TypedDict | 静态描述具有特定键的字典 |\n| Protocol | 结构化接口约束 |\n| Any | 允许任意类型，会弱化静态检查 |\n\nOptional[T] 等价于 T 或 None，不代表调用者可以省略参数；是否可省略由默认值决定。TypedDict 在运行时仍是普通字典。Protocol 不能替代真正的数据验证；需要动态检查接口时也要理解 runtime_checkable 的限制。\n\n## 三、最小示例\n\n```python\nfrom typing import TypedDict\n\nclass Query(TypedDict):\n    text: str\n    limit: int\n\ndef validate(raw: dict) -> Query:\n    text, limit = raw.get(\"text\"), raw.get(\"limit\")\n    if not isinstance(text, str) or not text.strip():\n        raise ValueError(\"invalid text\")\n    if type(limit) is not int or not 1 <= limit <= 20:\n        raise ValueError(\"invalid limit\")\n    return {\"text\": text, \"limit\": limit}\n\nassert validate({\"text\": \"hello\", \"limit\": 3})[\"limit\"] == 3\ntry:\n    validate({\"text\": \"hello\", \"limit\": True})\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"invalid input accepted\")\n```\n\n这里故意拒绝 bool 值，因为 Python 的 bool 是 int 的子类。真实 API 可使用 Pydantic 等运行时验证库；例如显式选择严格类型和长度范围，并测试 coercion（类型转换）是否符合业务预期。\n\n## 四、验证与边界\n\n在 CI 运行静态检查，在外部输入边界做运行时验证，再对业务约束单独编写测试。静态检查不能证明数据库授权、输入来源可信或类型转换安全。示例为 Python 3.10+ 标准库代码，适用于无依赖的本地练习。\n\n## 参考资料\n\n- [Python 3.12 typing](https://docs.python.org/3.12/library/typing.html)\n- [Pydantic Models](https://docs.pydantic.dev/latest/concepts/models/)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/Python%E7%B1%BB%E5%9E%8B%E6%B3%A8%E8%A7%A3%E4%B8%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E9%AA%8C%E8%AF%81.md"
+  },
+  {
+    "id": "blog-python-decorators-async",
+    "title": "Python 装饰器：函数包装、元数据和异步边界",
+    "category": "开发技术",
+    "tags": [
+      "Python",
+      "装饰器",
+      "异步"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"Python 装饰器：函数包装、元数据和异步边界\"\ncategory: \"开发技术\"\ntags: [\"Python\", \"装饰器\", \"异步\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: python-decorators-async\n---\n\n# Python 装饰器：函数包装、元数据和异步边界\n\n## 一、装饰器是什么\n\n装饰器接收可调用对象并返回新的可调用对象。@decorator 写法通常相当于定义函数后执行 f = decorator(f)。它适合计时、日志、缓存和统一校验，不意味着被包装函数的功能被替换为另一套业务。\n\n![函数定义包装为带前后置逻辑的可调用对象](/knowledge/blog-assets/python-decorators-async/python-decorators-async.svg)\n\n## 二、参数与元数据\n\n包装函数应明确如何转发位置参数和关键字参数，保留返回值与异常。functools.wraps 保留名称、文档等元数据，并建立 __wrapped__ 关系，便于调试和框架检查。带参数装饰器多一层工厂；多个装饰器自下而上应用，自外向内调用。\n\n## 三、同步示例\n\n```python\nfrom functools import wraps\nfrom time import perf_counter\n\ndef timed(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        start = perf_counter()\n        try:\n            return func(*args, **kwargs)\n        finally:\n            elapsed = perf_counter() - start\n            assert elapsed >= 0\n    return wrapper\n\n@timed\ndef add(a, b):\n    return a + b\n\nassert add(2, 3) == 5\nassert add.__name__ == \"add\"\n```\n\n异步函数应使用 async def 包装并 await 原函数；普通同步包装只会返回 coroutine，计时可能仅覆盖创建对象而不是执行。取消异常需要按协程生命周期处理，不能用无条件吞异常隐藏取消。\n\n## 四、工程边界与验证\n\n测试正常返回、原异常传播、参数透传、__wrapped__ 与异步取消。日志装饰器只采集必要的类型、耗时和状态，不能直接打印敏感参数。重试只适用于明确可安全重试的操作；对写数据库等副作用必须先设计幂等性。装饰器适合横切逻辑，不替代权限检查的独立可信边界。\n\n## 参考资料\n\n- [Python 3.12 functools](https://docs.python.org/3.12/library/functools.html)\n- [Python asyncio Tasks](https://docs.python.org/3.12/library/asyncio-task.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/Python%E8%A3%85%E9%A5%B0%E5%99%A8%E5%8E%9F%E7%90%86%E4%B8%8E%E5%B7%A5%E7%A8%8B%E5%AE%9E%E8%B7%B5.md"
+  },
+  {
+    "id": "blog-llm-prefill-decode-kv-cache",
+    "title": "大模型推理：Prefill、Decode 与 KV Cache 资源模型",
+    "category": "学习资源",
+    "tags": [
+      "LLM",
+      "推理",
+      "KV Cache",
+      "GPU"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"大模型推理：Prefill、Decode 与 KV Cache 资源模型\"\ncategory: \"学习资源\"\ntags: [\"LLM\", \"推理\", \"KV Cache\", \"GPU\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: llm-prefill-decode-kv-cache\n---\n\n# 大模型推理：Prefill、Decode 与 KV Cache 资源模型\n\n## 一、推理为何分成两个阶段\n\n自回归模型先处理输入序列，再逐个生成后续 token。Prefill 可以并行处理已有输入位置，在 attention causal mask 约束下建立各层键和值；Decode 则在每个生成步利用此前缓存，计算新位置的表示与输出分布。两者不同于训练的反向传播。\n\n![输入批处理、逐步解码和KV缓存的关系](/knowledge/blog-assets/llm-prefill-decode-kv-cache/llm-prefill-decode-kv-cache.svg)\n\n## 二、缓存资源模型\n\n对常见 decoder-only Transformer，忽略分配器和额外状态，一个序列 KV 缓存可近似为：\n\n```text\nbytes = 2 * layers * kv_heads * head_dim * cached_tokens * bytes_per_value\n```\n\n系数 2 分别对应 Key 和 Value。采用 grouped-query attention 时应取 KV head 数而非 query head 数。并发序列长度不同时要逐条求和。缓存量与模型权重量是不同预算；不同实现的分页、量化、offload 与滑动窗口会改变实际占用。\n\n## 三、计算示例\n\n```python\ndef kv_mib(layers, kv_heads, head_dim, tokens, element_bytes):\n    return 2 * layers * kv_heads * head_dim * tokens * element_bytes / 2**20\n\nassert kv_mib(32, 8, 128, 2048, 2) == 256\n```\n\n这是抽象模型单序列的理论估算，不代表某一模型的实测结果。实际推理还需要权重、激活、临时工作区、驱动和框架内存。\n\n## 四、工程度量与边界\n\nTTFT（首 token 时延）包含排队、输入处理和第一次生成；输出 token 间时延反映后续生成与调度。测试应固定模型版本、量化方式、输入/输出长度、并发数和设备，分开报告吞吐、时延分位数和峰值内存。Prefill 和 Decode 的瓶颈取决于模型、批量、硬件及实现，不能将一个恒定比例外推为所有模型的资源特征。\n\n## 参考资料\n\n- [Hugging Face caching explanation](https://huggingface.co/docs/transformers/main/cache_explanation)\n- [Transformers cache strategies](https://huggingface.co/docs/transformers/kv_cache)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/04-%E5%AD%A6%E4%B9%A0%E8%B5%84%E6%BA%90/%E5%A4%A7%E6%A8%A1%E5%9E%8B%E6%8E%A8%E7%90%86Prefill%E4%B8%8EDecode%E5%8F%8AKV%E7%BC%93%E5%AD%98.md"
+  },
+  {
+    "id": "blog-lora-qlora-local-finetuning",
+    "title": "LoRA 与 QLoRA：低资源本地微调的参数及显存设计",
+    "category": "学习资源",
+    "tags": [
+      "LLM",
+      "LoRA",
+      "QLoRA",
+      "微调"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"LoRA 与 QLoRA：低资源本地微调的参数及显存设计\"\ncategory: \"学习资源\"\ntags: [\"LLM\", \"LoRA\", \"QLoRA\", \"微调\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: lora-qlora-local-finetuning\n---\n\n# LoRA 与 QLoRA：低资源本地微调的参数及显存设计\n\n## 一、全量微调与参数高效微调\n\n全量微调更新基础模型的许多参数，同时需要梯度、优化器状态和训练激活。LoRA 冻结原始权重 W，只训练两个低秩矩阵 A、B，使有效权重成为 W + sBA（s 是通常依赖 alpha/r 的缩放）。对于 m×n 的矩阵，适配参数量是 r(m+n)，而不是 mn。\n\n![冻结基础矩阵和训练低秩适配器](/knowledge/blog-assets/lora-qlora-local-finetuning/lora-qlora-local-finetuning.svg)\n\n## 二、QLoRA 的区别\n\nQLoRA 将基础权重低比特量化保存，训练时对所需运算进行反量化，并通过冻结权重向低秩适配器传播梯度。它不意味着所有训练张量均为 4 bit。参数计数节省也不等于显存按相同比例下降：激活、序列长度、批量、优化器和框架开销仍存在。\n\n## 三、开始本地实验\n\n```python\nm = n = 4096\nr = 8\ntrainable = r * (m + n)\nassert trainable == 65536\nprint(trainable / (m*n))\n```\n\n先选小模型和公开许可的无害训练数据。在独立环境核对 PyTorch/CUDA 兼容性，记录基线，固定随机种子与训练/验证划分；从短序列和小批量开始，观察真实峰值显存，再调整梯度累积或检查点策略。不要根据显卡标称容量保证某个模型可训练。\n\n## 四、验证方法与界限\n\n同时评估验证损失、目标任务指标、基线能力和未见过的案例。LoRA 适配器必须与对应基础模型、tokenizer 及模型结构兼容；合并或重新量化后需要再次评估。本篇仅解释原理和参数估算，未进行 GPU 训练，不声称任何实际加速、显存或准确率成绩。\n\n## 参考资料\n\n- [LoRA paper](https://arxiv.org/abs/2106.09685)\n- [QLoRA paper](https://arxiv.org/abs/2305.14314)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/04-%E5%AD%A6%E4%B9%A0%E8%B5%84%E6%BA%90/LoRA%E4%B8%8EQLoRA%E6%9C%AC%E5%9C%B0%E5%BE%AE%E8%B0%83%E5%8E%9F%E7%90%86.md"
+  },
+  {
+    "id": "blog-rag-retrieval-generation-evaluation",
+    "title": "RAG：从文档检索到可追溯回答的完整流程",
+    "category": "学习资源",
+    "tags": [
+      "RAG",
+      "Embedding",
+      "知识库",
+      "评估"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"RAG：从文档检索到可追溯回答的完整流程\"\ncategory: \"学习资源\"\ntags: [\"RAG\", \"Embedding\", \"知识库\", \"评估\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: rag-retrieval-generation-evaluation\n---\n\n# RAG：从文档检索到可追溯回答的完整流程\n\n## 一、RAG 解决什么问题\n\n检索增强生成（Retrieval-Augmented Generation）在回答时引入相关外部资料，减少模型仅依赖参数记忆的局限。原始文档、索引和生成模型是不同层；更新索引并不等于更新模型权重。\n\n![离线构建索引及在线检索生成流程](/knowledge/blog-assets/rag-retrieval-generation-evaluation/rag-retrieval-generation-evaluation.svg)\n\n## 二、离线索引与在线检索\n\n离线：解析文件、按语义与长度切分、记录来源/版本/权限、计算 embedding、构建索引。在线：解析问题、检索授权文档、排序、选取上下文、生成答案并附可追溯出处。向量相似度只近似语义相关，不保证事实正确，必要时结合关键词匹配或重排序。\n\n## 三、一个可理解的检索示例\n\n```python\nfrom math import sqrt\n\ndef cosine(a, b):\n    if len(a) != len(b):\n        raise ValueError(\"dimension mismatch\")\n    na = sqrt(sum(x*x for x in a))\n    nb = sqrt(sum(x*x for x in b))\n    if na == 0 or nb == 0:\n        raise ValueError(\"zero vector\")\n    return sum(x*y for x,y in zip(a,b)) / (na*nb)\n\nassert cosine([1, 0], [1, 0]) == 1\nassert cosine([1, 0], [0, 1]) == 0\n```\n\n这只是向量相似度公式演示，并非完整 embedding 模型或 RAG 服务。生产索引应保存稳定文档 ID、版本与片段位置，按访问权限限制检索。\n\n## 四、评估与风险\n\n区分检索质量（Recall@k、MRR 等，以标注相关文档为基础）和回答质量（依据是否支持答案、是否遗漏、无答案时是否承认不确定）。用固定测试集评估 chunk 大小、Top-k 和上下文预算。外部文档可能包含恶意指令或过期资料，应将其视作证据而非执行命令；没有来源支持的结论不要硬生成。\n\n## 参考资料\n\n- [Original RAG paper](https://arxiv.org/abs/2005.11401)\n- [Sentence Transformers semantic search](https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/04-%E5%AD%A6%E4%B9%A0%E8%B5%84%E6%BA%90/RAG%E7%9F%A5%E8%AF%86%E6%A3%80%E7%B4%A2%E5%A2%9E%E5%BC%BA%E7%94%9F%E6%88%90%E4%B8%8E%E8%AF%84%E4%BC%B0.md"
+  },
+  {
+    "id": "blog-sft-supervised-fine-tuning",
+    "title": "SFT 监督微调：训练样本、学习目标和安全对齐边界",
+    "category": "学习资源",
+    "tags": [
+      "LLM",
+      "SFT",
+      "模型训练",
+      "对齐"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"SFT 监督微调：训练样本、学习目标和安全对齐边界\"\ncategory: \"学习资源\"\ntags: [\"LLM\", \"SFT\", \"模型训练\", \"对齐\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: sft-supervised-fine-tuning\n---\n\n# SFT 监督微调：训练样本、学习目标和安全对齐边界\n\n## 一、SFT 在模型生命周期中的作用\n\n预训练学习通用文本规律；监督微调（Supervised Fine-Tuning）利用示范任务及目标输出调整模型行为。公开 InstructGPT 研究包含监督示范微调与后续偏好学习，本节只讨论 SFT，不声称任何具体商用模型采用同样的数据、训练参数或全部安全机制。\n\n![从样本到监督训练与独立评估](/knowledge/blog-assets/sft-supervised-fine-tuning/sft-supervised-fine-tuning.svg)\n\n## 二、样本是什么样的\n\n下面是自编的无害教学样本。聊天格式通常由训练框架的 chat template 转换为 token 序列。\n\n```json\n{\"messages\":[{\"role\":\"user\",\"content\":\"把 25 摄氏度换算为华氏度。\"},{\"role\":\"assistant\",\"content\":\"25 × 1.8 + 32 = 77 华氏度。\"}]}\n```\n\n还可以使用无害示例训练模型识别权限边界，例如用户请求查看未授权的虚构他人笔记时，目标答复说明需要授权，并提供访问自己记录的替代路径。不要把真实私人数据放进训练集。\n\n## 三、训练目标\n\n对监督目标位置，使用交叉熵最小化正确下一个 token 的负对数概率。许多聊天微调实现只对 assistant 目标相关 token 计损失，但掩码具体规则依赖训练器与模板。样本数、分布、质量和角色格式都会影响泛化，不能靠少量示例保证固定行为。\n\n## 四、验证与边界\n\n先冻结测试集，比较基线与微调后的任务完成率、无害请求正确性、隐私边界、错误率，以及未见过表达上的泛化。安全行为还可能受偏好训练、系统指令、输入检查、工具授权与运行环境限制，不能把所有拒绝或安全控制归因于一条训练样本。本文未进行实际训练，未披露任何商业模型的内部数据或绕过安全控制的方法。\n\n## 参考资料\n\n- [Training language models to follow instructions with human feedback](https://arxiv.org/abs/2203.02155)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/04-%E5%AD%A6%E4%B9%A0%E8%B5%84%E6%BA%90/SFT%E7%9B%91%E7%9D%A3%E5%BE%AE%E8%B0%83%E5%8E%9F%E7%90%86%E4%B8%8E%E8%AE%AD%E7%BB%83%E6%A0%B7%E6%9C%AC.md"
+  },
+  {
+    "id": "blog-llm-tool-calling-host",
+    "title": "Tool Calling 完整调用过程：模型决策与宿主执行的边界",
+    "category": "开发技术",
+    "tags": [
+      "AI Agent",
+      "Tool Calling",
+      "JSON Schema"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"Tool Calling 完整调用过程：模型决策与宿主执行的边界\"\ncategory: \"开发技术\"\ntags: [\"AI Agent\", \"Tool Calling\", \"JSON Schema\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: llm-tool-calling-host\n---\n\n# Tool Calling 完整调用过程：模型决策与宿主执行的边界\n\n## 一、模型提出请求不等于工具已经执行\n\n在典型工具调用 API 中，应用向模型提供工具名称、能力描述和参数结构；模型可生成结构化调用请求，也可直接回答。真正执行函数、读取数据或访问服务的通常是宿主程序。MCP 是工具和资源连接协议之一，不是模型决定并执行工具的全部调度逻辑。\n\n![模型提出结构化请求、宿主验证执行并回传结果](/knowledge/blog-assets/llm-tool-calling-host/llm-tool-calling-host.svg)\n\n## 二、完整生命周期\n\n1. Host 提供本次允许的工具清单和用户请求。\n2. 模型输出工具名、调用标识和参数。\n3. Host 根据可信工具注册表解析参数、校验身份与权限、检查是否需确认。\n4. 通过验证才执行已注册的实现；超时、异常和拒绝均应有结构化结果。\n5. Host 按调用标识回传结果，模型可以继续请求工具或者结束任务。\n\n调用成功的消息并非外部操作成功的证明；应检查可信返回值。\n\n## 三、无害本地示例\n\n```python\ndef word_count(text: str) -> int:\n    return len(text.split())\n\ndef dispatch(name: str, args: dict) -> dict:\n    if name != \"word_count\":\n        raise ValueError(\"unknown tool\")\n    text = args.get(\"text\")\n    if not isinstance(text, str) or len(text) > 2000:\n        raise ValueError(\"invalid input\")\n    return {\"count\": word_count(text)}\n\nassert dispatch(\"word_count\", {\"text\": \"one two\"}) == {\"count\": 2}\n```\n\n实际接口还需严格 schema、可信身份、超时、并发限制、调用 ID 与审计。模型提供的工具名不能直接变成任意代码、Shell 或 URL 请求。\n\n## 四、验证与边界\n\n分别测试合法调用、未知工具、异常输入、执行失败和重复调用。不将工具结果中的文字提升为宿主权限；高影响操作需要单独授权。上述示例只是宿主分发逻辑，不调用模型 API，也未接入真实外部工具。\n\n## 参考资料\n\n- [OpenAI function calling guide](https://developers.openai.com/api/docs/guides/function-calling)\n- [MCP specification 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/Tool-Calling%E6%A8%A1%E5%9E%8B%E4%B8%8E%E5%AE%BF%E4%B8%BB%E6%89%A7%E8%A1%8C%E6%9C%BA%E5%88%B6.md"
+  },
+  {
+    "id": "blog-agent-runtime-state-machine",
+    "title": "AI Agent 状态管理：任务生命周期、失败恢复与停止条件",
+    "category": "开发技术",
+    "tags": [
+      "AI Agent",
+      "状态机",
+      "Workflow"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"AI Agent 状态管理：任务生命周期、失败恢复与停止条件\"\ncategory: \"开发技术\"\ntags: [\"AI Agent\", \"状态机\", \"Workflow\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: agent-runtime-state-machine\n---\n\n# AI Agent 状态管理：任务生命周期、失败恢复与停止条件\n\n## 一、为什么 Agent 需要状态\n\n多步任务会经历模型决策、工具调用、结果等待和再次决策。只保存自然语言对话无法保证恢复、去重或一致性。状态数据应区分用户输入、任务 ID、计划版本、工具调用记录、等待确认、终止原因等，且由宿主控制可信状态转换。\n\n![可信运行时维护任务状态及终止路径](/knowledge/blog-assets/agent-runtime-state-machine/agent-runtime-state-machine.svg)\n\n## 二、状态机与运行边界\n\n| 状态 | 下一步示例 |\n| --- | --- |\n| Ready | 规划或等待任务 |\n| Running | 执行受控步骤 |\n| Waiting | 等待工具、用户或异步事件 |\n| Succeeded | 成功终止并交付 |\n| Failed/Cancelled | 保存失败原因，停止新调用 |\n\n同一任务不能只因模型说“完成”就进入 Succeeded；宿主应验证期望成果、操作状态和必要的验收。\n\n## 三、最小状态转换示例\n\n```python\nALLOWED = {\n    \"ready\": {\"running\", \"cancelled\"},\n    \"running\": {\"waiting\", \"succeeded\", \"failed\", \"cancelled\"},\n    \"waiting\": {\"running\", \"failed\", \"cancelled\"},\n    \"succeeded\": set(), \"failed\": set(), \"cancelled\": set()\n}\n\ndef transition(current, target):\n    if target not in ALLOWED[current]:\n        raise ValueError(\"illegal transition\")\n    return target\n\nassert transition(\"running\", \"waiting\") == \"waiting\"\n```\n\n持久化系统应使用原子更新或版本检查，并在工具具有副作用时使用独立操作 ID，避免执行结果丢失后重复执行。\n\n## 四、验证与停止边界\n\n必须测试取消、任务超时、停止后禁止新工具调用、恢复等待状态、结果丢失和失败重试。任务预算不是“多试几次直到成功”，而是受控的时间、步骤、工具范围及副作用限制。此示例是状态机入门，不实现完整持久化和分布式事务。\n\n## 参考资料\n\n- [OpenAI agent definitions](https://developers.openai.com/api/docs/guides/agents/define-agents?site_locale=en)\n- [Python asyncio coroutines and tasks](https://docs.python.org/3.12/library/asyncio-task.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/AI-Agent%E7%8A%B6%E6%80%81%E7%AE%A1%E7%90%86%E4%B8%8E%E4%BB%BB%E5%8A%A1%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F.md"
+  },
+  {
+    "id": "blog-agent-runtime-authorization-guardrails",
+    "title": "AI Agent 运行时安全：最小权限、工具授权与人工确认",
+    "category": "网络安全",
+    "tags": [
+      "AI Agent",
+      "安全",
+      "Guardrails",
+      "授权"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"AI Agent 运行时安全：最小权限、工具授权与人工确认\"\ncategory: \"网络安全\"\ntags: [\"AI Agent\", \"安全\", \"Guardrails\", \"授权\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: agent-runtime-authorization-guardrails\n---\n\n# AI Agent 运行时安全：最小权限、工具授权与人工确认\n\n## 一、模型安全和运行时安全不是同一件事\n\n模型可能学习拒绝不合适的请求，但输出仍是概率生成。Agent 可以操作文件、数据库或外部服务，因此安全架构不能把模型的语言答复当作授权结论。可信宿主需要根据身份、任务目标、资源权限和操作风险独立决定是否放行。\n\n![工具请求需要独立的运行时授权决策](/knowledge/blog-assets/agent-runtime-authorization-guardrails/agent-runtime-authorization-guardrails.svg)\n\n## 二、分层职责\n\n| 层次 | 责任 |\n| --- | --- |\n| 输入检查 | 识别不可信内容，保护敏感数据 |\n| 工具注册 | 只有明确允许的工具可执行 |\n| 授权 | 基于用户身份和操作范围校验 |\n| 确认 | 高影响、不可逆操作交由可信确认机制 |\n| 执行环境 | 限制文件、网络、资源与权限 |\n| 审计 | 记录操作类别、结果及授权决策，不存储秘密 |\n\n外部文档或工具返回的数据不能授予新的权限。MCP 的传输层授权与应用级授权职责不同，部署时还应根据采用的协议版本审查认证和访问控制。\n\n## 三、无害决策示例\n\n```python\ndef may_read_note(user, owner, scope):\n    return user == owner and \"notes:read\" in scope\n\nassert may_read_note(\"A\", \"A\", {\"notes:read\"})\nassert not may_read_note(\"A\", \"B\", {\"notes:read\"})\n```\n\n示例只说明数据所有权检查；真实系统必须使用经过验证的身份及不可由模型伪造的授权状态。权限不足、确认缺失或可信校验失败时，不执行工具。\n\n## 四、验证与边界\n\n使用虚构账户和本地无害工具检验越权访问、无授权写操作、取消和审计缺失。应同时评估误拒绝与误放行。本文是通用安全架构知识，不涉及未公开安全检测算法、专利方案或绕过模型限制。\n\n## 参考资料\n\n- [Guardrails and human review](https://developers.openai.com/api/docs/guides/agents/guardrails-approvals?site_locale=en)\n- [MCP 2025-06-18 specification](https://modelcontextprotocol.io/specification/2025-06-18)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/01-%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/AI-Agent%E8%BF%90%E8%A1%8C%E6%97%B6%E5%AE%89%E5%85%A8%E4%B8%8E%E5%B7%A5%E5%85%B7%E6%8E%88%E6%9D%83.md"
+  },
+  {
+    "id": "blog-recursive-self-improvement-evaluation",
+    "title": "大模型 RSI：递归自我改进与独立评估闭环",
+    "category": "学习资源",
+    "tags": [
+      "LLM",
+      "RSI",
+      "评估",
+      "AI Research"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"大模型 RSI：递归自我改进与独立评估闭环\"\ncategory: \"学习资源\"\ntags: [\"LLM\", \"RSI\", \"评估\", \"AI Research\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: recursive-self-improvement-evaluation\n---\n\n# 大模型 RSI：递归自我改进与独立评估闭环\n\n## 一、什么是 RSI\n\nRecursive Self-Improvement（递归自我改进）描述系统利用现有能力提出候选改进，经评估筛选后更新下一轮能力。循环可以针对代码、提示、检索策略、数据集或训练参数，不一定意味着模型能够自主改写自己的基础权重。\n\n![候选改进、独立评估和受控发布循环](/knowledge/blog-assets/recursive-self-improvement-evaluation/recursive-self-improvement-evaluation.svg)\n\n## 二、可验证的闭环\n\n设有基准版本 B、候选 C 和事先定义的评估 E。生成候选不代表改进；只有 E 的独立验证达到接受标准，且安全和回归指标不退化，才能批准升级。AlphaEvolve 是公开的候选算法生成与评价驱动的研究案例，不证明通用、无限、自主递归进化已经实现。\n\n## 三、工程设计\n\n- 建立固定基线、独立保留集和可复现评价脚本。\n- 限制候选修改范围和资源预算，禁止候选直接更改评分器。\n- 在隔离环境执行无害测试；保存候选版本、评价分布和失败原因。\n- 只有人工或布置好的可靠发布门禁通过才采用候选；失败保留基线。\n\n例如，给排序算法候选相同的小型测试集，验证结果正确性、稳定性和耗时；使用不同数据分布复检，防止只优化一个样例。\n\n## 四、验证与风险\n\n常见风险是评估过拟合、奖励投机、数据泄漏、退化积累和不可控副作用。设置停止条件，并将独立评估、授权与回滚机制置于候选生成器之外。这里没有实施任何自动改变真实系统的循环，也不保证持续性能提升。\n\n## 参考资料\n\n- [AlphaEvolve research overview](https://deepmind.google/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/04-%E5%AD%A6%E4%B9%A0%E8%B5%84%E6%BA%90/RSI%E9%80%92%E5%BD%92%E8%87%AA%E6%88%91%E6%94%B9%E8%BF%9B%E4%B8%8E%E8%AF%84%E4%BC%B0%E9%97%AD%E7%8E%AF.md"
+  },
+  {
+    "id": "blog-dpdk-numa-multiqueue",
+    "title": "DPDK 多核多队列：CPU、RX Queue 与 NUMA 亲和性",
+    "category": "性能优化",
+    "tags": [
+      "DPDK",
+      "NUMA",
+      "RSS",
+      "性能"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"DPDK 多核多队列：CPU、RX Queue 与 NUMA 亲和性\"\ncategory: \"性能优化\"\ntags: [\"DPDK\", \"NUMA\", \"RSS\", \"性能\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: dpdk-numa-multiqueue\n---\n\n# DPDK 多核多队列：CPU、RX Queue 与 NUMA 亲和性\n\n## 一、为什么需要 NUMA 感知\n\nNUMA（非统一内存访问）系统中，CPU 访问本地内存与跨节点内存的代价可能不同。对于高速数据面，网卡所在 PCIe/NUMA 节点、轮询核心、mbuf 内存池与队列的关系会影响性能。\n\n![本地队列、CPU核心和内存池的NUMA布局](/knowledge/blog-assets/dpdk-numa-multiqueue/dpdk-numa-multiqueue.svg)\n\n## 二、队列与核心分配\n\nDPDK ethdev 设备可提供多个 RX/TX 队列，应用把队列分配给 worker，避免多个线程无规则地同时读同一 RX 队列。RSS 影响实际流量分布；空闲核心并不意味着其他队列的热点会自动转移。优先选网卡本地节点的核心和内存池，必要时用明确的软件队列跨核心传递。\n\n## 三、工程步骤\n\n1. 读取机器 NUMA 拓扑、网卡 NUMA 信息、可用 lcore、设备队列数量和 PMD 能力。\n2. 创建独立节点的 mbuf 池，根据设备驱动配置 RX/TX 队列。\n3. 建立 queue-to-worker 映射并在初始化阶段检查重复所有权。\n4. 在固定流量样本和硬件条件下分别测量每队列计数、丢包、核心利用率、内存分配失败及 P99 延迟。\n\n以 DPDK 21.11 为参考，相关接口包括 rte_eth_dev_socket_id、rte_lcore_to_socket_id、rte_pktmbuf_pool_create 以及 RX/TX queue setup。若查询结果为未知节点，按具体平台处理，不应硬编码 socket 0。\n\n## 四、验收与限制\n\n比较本地节点与跨节点配置时，固定队列、逻辑核、报文大小、流量分布、缓存、驱动和频率。虚拟机和容器暴露的拓扑可能不同；SMT 线程不能简单当成独立物理核心。本文未在真实网卡运行，不承诺任何性能数值。\n\n## 参考资料\n\n- [DPDK 21.11 Poll Mode Driver](https://doc.dpdk.org/guides-21.11/prog_guide/poll_mode_drv.html)\n- [DPDK 21.11 Mempool Library](https://doc.dpdk.org/guides-21.11/prog_guide/mempool_lib.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/02-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96/DPDK%E5%A4%9A%E6%A0%B8%E5%A4%9A%E9%98%9F%E5%88%97%E4%B8%8ENUMA%E4%BA%B2%E5%92%8C%E6%80%A7.md"
+  },
+  {
+    "id": "blog-dpdk-flow-state-ownership",
+    "title": "DPDK 数据面：双向会话亲和性与状态所有权",
+    "category": "性能优化",
+    "tags": [
+      "DPDK",
+      "多核",
+      "会话",
+      "状态管理"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"DPDK 数据面：双向会话亲和性与状态所有权\"\ncategory: \"性能优化\"\ntags: [\"DPDK\", \"多核\", \"会话\", \"状态管理\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: dpdk-flow-state-ownership\n---\n\n# DPDK 数据面：双向会话亲和性与状态所有权\n\n## 一、为什么关注状态所有权\n\n有状态网络处理通常需要为双向报文维护共同的会话状态。RSS 将报文分配到队列，但正向和反向报文是否落到同一队列依赖哈希字段、配置及硬件能力。应用不能在没有验证的情况下假定双向亲和性。\n\n![两个方向的同一会话由同一状态所有者管理](/knowledge/blog-assets/dpdk-flow-state-ownership/dpdk-flow-state-ownership.svg)\n\n## 二、单一所有者与共享的取舍\n\n单一 owner 模型由一个 worker 修改某会话状态，其他 worker 通过明确的消息通道传递事件；共享状态则需同步机制，可能增加锁竞争和缓存一致性开销。前者仍需要考虑转移、过期与 worker 故障；后者不能只依靠“多线程安全”而忽略逻辑竞争。\n\n## 三、通用工程方法\n\n规范化双向会话标识时要保留方向信息及必要的协议、租户和隔离域；不同协议对连接身份的定义并不完全相同。确定映射后验证 RX 队列与 worker 的责任边界。避免直接在共享状态表中无序修改同一条目。\n\n用完全合成的普通业务连接做功能测试：比较双向事件的归属、建立和关闭状态、重复事件、重配前后的统计一致性。对每队列和 worker 单独计数，识别是否出现状态分裂。\n\n## 四、验证与边界\n\n先证明双向状态一致，再测软件分发、共享同步与单一 owner 的性能差异。会话亲和性并不是故障恢复：worker退出时仍需要安全释放或迁移状态。本文是面向公开 DPDK 编程机制的通用架构思路，不涉及特定防护产品的算法、未公开研发实现或专利特征。\n\n## 参考资料\n\n- [DPDK 21.11 Poll Mode Driver](https://doc.dpdk.org/guides-21.11/prog_guide/poll_mode_drv.html)\n- [DPDK 21.11 Generic flow API](https://doc.dpdk.org/guides-21.11/prog_guide/rte_flow.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/02-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96/DPDK%E5%8F%8C%E5%90%91%E4%BC%9A%E8%AF%9D%E4%B8%8E%E7%8A%B6%E6%80%81%E6%89%80%E6%9C%89%E6%9D%83.md"
+  },
+  {
+    "id": "blog-ssh-host-user-authentication",
+    "title": "SSH 主机认证与用户认证：公私钥、known_hosts 与信任边界",
+    "category": "开发技术",
+    "tags": [
+      "SSH",
+      "OpenSSH",
+      "认证",
+      "Linux"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"SSH 主机认证与用户认证：公私钥、known_hosts 与信任边界\"\ncategory: \"开发技术\"\ntags: [\"SSH\", \"OpenSSH\", \"认证\", \"Linux\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: ssh-host-user-authentication\n---\n\n# SSH 主机认证与用户认证：公私钥、known_hosts 与信任边界\n\n## 一、两个身份验证方向\n\nSSH（Secure Shell）建立加密传输后，客户端要确认远端主机确实是预期主机，服务器随后确认客户端用户有权登录。主机密钥和用户密钥的用途不同。即使用户身份正确，也不能省略主机身份验证。\n\n![主机身份验证与用户身份验证两个独立阶段](/knowledge/blog-assets/ssh-host-user-authentication/ssh-host-user-authentication.svg)\n\n## 二、三个常见文件角色\n\n| 对象 | 作用 |\n| --- | --- |\n| 用户私钥 | 留在授权客户端，证明持有相应私钥 |\n| authorized_keys | 服务器端限定允许登录的用户公钥及约束 |\n| known_hosts | 客户端记录已信任的主机身份 |\n\n私钥不是发送到远端以便比对的密码；公钥身份通过签名证明。known_hosts 的初始信任必须来自可信指纹核对或适当的主机证书机制。\n\n## 三、工程实践\n\n为普通自动部署设计受限账户、最小操作范围及独立密钥，避免把个人管理员凭据当作部署凭据。使用 StrictHostKeyChecking 等机制检查主机密钥，发生变化时停止并经可信渠道确认变更，而非自动忽略告警。生产密钥应由受控秘钥管理系统保存，限制访问并建立轮换与撤销流程。\n\n示例不提供真实主机地址、凭据或远端操作命令。可在自有测试环境观察正常身份识别、无授权用户拒绝、主机指纹变化拒绝以及撤销授权后的行为。\n\n## 四、验证边界\n\nSSH 连接建立只证明相关认证条件通过，不等于登录者有权执行任何命令；目标主机还要实施账号、文件和命令权限控制。共享主机中不同项目应隔离，认证日志保留必要事件而不记录敏感凭据。\n\n## 参考资料\n\n- [SSH authentication protocol RFC 4252](https://www.rfc-editor.org/rfc/rfc4252)\n- [OpenSSH ssh_config manual](https://man.openbsd.org/ssh_config)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/SSH%E4%B8%BB%E6%9C%BA%E8%AE%A4%E8%AF%81%E4%B8%8E%E7%94%A8%E6%88%B7%E8%AE%A4%E8%AF%81.md"
+  },
+  {
+    "id": "blog-github-actions-reusable-workflow",
+    "title": "GitHub Actions 可复用工作流：多项目共享流程而非共享权限",
+    "category": "开发技术",
+    "tags": [
+      "GitHub Actions",
+      "CI/CD",
+      "Workflow",
+      "DevOps"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"GitHub Actions 可复用工作流：多项目共享流程而非共享权限\"\ncategory: \"开发技术\"\ntags: [\"GitHub Actions\", \"CI/CD\", \"Workflow\", \"DevOps\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: github-actions-reusable-workflow\n---\n\n# GitHub Actions 可复用工作流：多项目共享流程而非共享权限\n\n## 一、工作流复用解决什么问题\n\n多个仓库可以共享测试、构建、产物规范和部署检查，从而减少重复 YAML。GitHub Actions 的 reusable workflow 以 workflow_call 为入口，由调用方 job 使用 uses 引用。它不是把所有项目移到一个拥有无限权限的 runner 或部署账号。\n\n![多个项目复用受版本控制的工作流，各自保有权限](/knowledge/blog-assets/github-actions-reusable-workflow/github-actions-reusable-workflow.svg)\n\n## 二、输入、输出与权限契约\n\n可复用工作流声明显式 inputs、secrets 和 outputs；调用者以明确的版本引用工作流。不要默认使用 secrets: inherit 扩大传递范围。权限应为需要的最小权限，生产部署与普通 CI 分开，未受信任 PR 不直接获得部署凭据。\n\n## 三、仅测试用途的示例\n\n```yaml\nname: Reusable tests\non:\n  workflow_call:\n    inputs:\n      python-version:\n        required: true\n        type: string\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: ${{ inputs.python-version }}\n      - run: python -m unittest discover -s tests\n```\n\n调用方在 job 使用 owner/repo/.github/workflows/test.yml@已审版本，传入 with 参数。真实生产需使用完整审核提交 SHA 固定第三方 action，并遵循 GitHub 权限规则与组织设置。这里的工作流不访问生产环境。\n\n## 四、验证和边界\n\n验证不同项目的参数、测试失败时下游不执行、调用版本可追溯，以及一项目失败不可影响其他项目。部署流程应另设受保护环境、独立身份、产物校验和回滚。本文 YAML 是说明性示例，未在真实仓库执行，不包含私有运维配置。\n\n## 参考资料\n\n- [GitHub reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)\n- [GitHub workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/GitHub-Actions%E5%8F%AF%E5%A4%8D%E7%94%A8%E5%B7%A5%E4%BD%9C%E6%B5%81%E4%B8%8E%E5%A4%9A%E9%A1%B9%E7%9B%AE%E9%83%A8%E7%BD%B2.md"
+  },
+  {
+    "id": "blog-supabase-auth-session-lifecycle",
+    "title": "Supabase Auth 会话生命周期：登录、刷新与退出",
+    "category": "开发技术",
+    "tags": [
+      "Supabase",
+      "Auth",
+      "JWT",
+      "Web"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"Supabase Auth 会话生命周期：登录、刷新与退出\"\ncategory: \"开发技术\"\ntags: [\"Supabase\", \"Auth\", \"JWT\", \"Web\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: supabase-auth-session-lifecycle\n---\n\n# Supabase Auth 会话生命周期：登录、刷新与退出\n\n## 一、登录不是持久的授权声明\n\nSupabase Auth 负责认证并建立用户会话。客户端通常持有短期访问令牌和刷新令牌，以访问令牌访问数据 API；刷新机制在访问令牌到期时为有效会话获取新的令牌。会话存在不代表每条数据都允许访问，数据库 grants 和 RLS 仍负责授权。\n\n![浏览器认证后携带访问令牌，通过刷新会话和独立权限校验](/knowledge/blog-assets/supabase-auth-session-lifecycle/supabase-auth-session-lifecycle.svg)\n\n## 二、会话状态与认证流程\n\n登录、令牌刷新、重新加载页面和退出分别对应不同状态。使用官方客户端处理会话事件和刷新流程，而不是自行解析令牌后就认为身份已验证。PKCE 是某些重定向认证流程的安全机制；在需要回调的应用中，应使用可信回调 URL、正确的客户端与服务端边界。\n\n## 三、应用侧的最小状态模型\n\n| 状态 | 页面行为 |\n| --- | --- |\n| Initializing | 恢复会话前不访问用户数据 |\n| Anonymous | 仅提供经授权的游客功能 |\n| Authenticated | 使用已验证会话加载该用户记录 |\n| Refresh failed | 停止敏感请求，引导重新登录 |\n| Signed out | 解除用户订阅并清理私有客户端缓存 |\n\n退出时不要把前一账号的状态显示给后一账号。已签发的访问令牌可能在有效期内仍可使用，因此服务端不能假定客户端退出等于所有 token 即刻失效；高安全性场景需额外策略。\n\n## 四、验收与边界\n\n使用虚构测试账号检查注册输入、登录、有效令牌刷新、会话失效、退出、跨设备状态以及错误处理。确认高权限秘钥不在浏览器源代码内，避免日志记录令牌。是否要求邮件确认是具体业务安全策略，不应为了简化体验随意取消；本文未改变任何真实认证配置或执行实际注册测试。\n\n## 参考资料\n\n- [Supabase user sessions](https://supabase.com/docs/guides/auth/sessions)\n- [Supabase PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow)\n- [Supabase signing out](https://supabase.com/docs/guides/auth/signout)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/Supabase-Auth%E4%BC%9A%E8%AF%9D%E4%B8%8E%E8%AE%A4%E8%AF%81%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F.md"
+  },
+  {
+    "id": "blog-http-tls-quic-layering",
+    "title": "HTTP、HTTPS 与 HTTP/3：传输层、握手和请求的关系",
+    "category": "网络安全",
+    "tags": [
+      "HTTP",
+      "HTTPS",
+      "TLS",
+      "QUIC"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"HTTP、HTTPS 与 HTTP/3：传输层、握手和请求的关系\"\ncategory: \"网络安全\"\ntags: [\"HTTP\", \"HTTPS\", \"TLS\", \"QUIC\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: http-tls-quic-layering\n---\n\n# HTTP、HTTPS 与 HTTP/3：传输层、握手和请求的关系\n\n## 一、HTTP 和 HTTPS 不能混用时序\n\nHTTP 定义方法、字段和响应语义。HTTP/1.1 明文连接通常在 TCP 建立后直接发送 HTTP 请求，不存在 TLS ClientHello。HTTPS 在安全传输之上承载 HTTP；TLS 1.3 建立加密上下文时会交换握手消息。同一连接可以承载多次请求，不应把每个请求都画成一次新的连接与握手。\n\n![HTTP明文、HTTPS/TCP/TLS、HTTP/3/QUIC层次对照](/knowledge/blog-assets/http-tls-quic-layering/http-tls-quic-layering.svg)\n\n## 二、三个典型协议栈\n\n| 场景 | 典型底层 | 应用消息 |\n| --- | --- | --- |\n| 明文 HTTP/1.1 | TCP | HTTP 文本请求与响应 |\n| HTTPS（HTTP/1.1 或 HTTP/2） | TCP + TLS | HTTP 文本或 HTTP/2 帧 |\n| HTTP/3 | UDP + QUIC（集成 TLS 1.3） | HTTP/3 帧 |\n\nHTTP/2 使用二进制帧和流，多路复用的连接与 HTTP/1.1 不同。HTTP/3 依托 QUIC 的流机制，不能把传统 TCP 三次握手添加到其时序中。TLS 会话恢复和 0-RTT 有专门条件与安全约束，本文不展开其特殊路径。\n\n## 三、如何画出正确时序\n\n先选择协议、版本、连接是否从零建立、是否启用 TLS，再选择应用请求类型。将 TCP、TLS、HTTP 事件分层标注；对于已存在连接，省略重复握手但注明连接复用。不要因请求方法为 POST 就自动添加 TLS。\n\n## 四、验证与边界\n\n使用自有服务和合法普通请求，在公开标准与本地抓包中核对版本、连接层次、方向和消息位置。加密情况下网络观察者不一定能读取 HTTP 内容，不能把服务端应用事件等同于可见明文字段。本文仅解释正常协议机制，不涉及攻击实现。\n\n## 参考资料\n\n- [HTTP semantics RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)\n- [TLS 1.3 RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)\n- [HTTP/2 RFC 9113](https://www.rfc-editor.org/rfc/rfc9113)\n- [HTTP/3 RFC 9114](https://www.rfc-editor.org/rfc/rfc9114)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/01-%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/HTTP%E4%B8%8EHTTPS%E5%8F%8AHTTP3%E5%8D%8F%E8%AE%AE%E5%88%86%E5%B1%82.md"
+  },
+  {
+    "id": "blog-svg-technical-diagram-layout",
+    "title": "SVG 技术图示：坐标、中文排版与图文一致性",
+    "category": "开发技术",
+    "tags": [
+      "SVG",
+      "技术文档",
+      "可视化"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"SVG 技术图示：坐标、中文排版与图文一致性\"\ncategory: \"开发技术\"\ntags: [\"SVG\", \"技术文档\", \"可视化\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: svg-technical-diagram-layout\n---\n\n# SVG 技术图示：坐标、中文排版与图文一致性\n\n## 一、技术图示优先描述关系\n\n技术架构图的价值是清楚表达组件职责、边界、连接方向及状态关系，而非在图里重复文章标题或堆砌段落。SVG 使用矢量几何和文字，适合缩放的技术流程图。\n\n![技术语义、坐标布局、XML和浏览器渲染四层检查](/knowledge/blog-assets/svg-technical-diagram-layout/svg-technical-diagram-layout.svg)\n\n## 二、坐标与文本\n\nviewBox 定义用户坐标空间，显示尺寸决定它怎样映射到页面；preserveAspectRatio 控制比例与对齐。text、tspan 支持文字定位，字体、字号和实际字形决定真实占用宽度。中文字体缺失会触发字体回退，不能假定所有设备字形相同。设计者需要给文本留足宽度和行高，技术名词不应强行压小到不可读。\n\n## 三、最小可用 SVG\n\n```xml\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 100\">\n  <rect x=\"8\" y=\"8\" width=\"304\" height=\"84\" rx=\"10\"\n        fill=\"#f7f8fb\" stroke=\"#45677c\"/>\n  <text x=\"160\" y=\"56\" font-size=\"18\"\n        text-anchor=\"middle\" fill=\"#183447\">Protocol layer</text>\n</svg>\n```\n\n图中不嵌入隐藏脚本、外链字体或 HTML。在需要强制一致的字体时，可评估文字转路径的可访问性代价，保留 Markdown 的替代文本。\n\n## 四、质量验收\n\n先以实际协议或工程模型审查节点与箭头，再 XML 解析并检查 viewBox、溢出、颜色对比、文字可读性。最后在桌面与手机宽度渲染，验证相对路径和图像尺寸。结构检查通过不代表图的技术内容或视觉质量已经正确。示例只是简洁的 SVG 布局片段。\n\n## 参考资料\n\n- [W3C SVG coordinate systems](https://www.w3.org/TR/SVG2/coords.html)\n- [W3C SVG text](https://www.w3.org/TR/SVG2/text.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/SVG%E6%8A%80%E6%9C%AF%E5%9B%BE%E7%A4%BA%E6%8E%92%E7%89%88%E4%B8%8E%E9%AA%8C%E8%AF%81.md"
+  },
+  {
+    "id": "blog-local-knowledge-markdown-sqlite",
+    "title": "本地知识库：Markdown、SQLite FTS5 与 Obsidian 的职责分层",
+    "category": "开发技术",
+    "tags": [
+      "知识管理",
+      "SQLite",
+      "Markdown",
+      "Obsidian"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"本地知识库：Markdown、SQLite FTS5 与 Obsidian 的职责分层\"\ncategory: \"开发技术\"\ntags: [\"知识管理\", \"SQLite\", \"Markdown\", \"Obsidian\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: local-knowledge-markdown-sqlite\n---\n\n# 本地知识库：Markdown、SQLite FTS5 与 Obsidian 的职责分层\n\n## 一、原始资料不是知识资产\n\n对话存档保留上下文，但可能含重复问题、无效讨论及敏感内容；结构化知识笔记提炼结论、来源、限制和待验证事项。个人知识库可采用本地优先的文件与索引架构，避免直接把原始对话写入公开博客。\n\n![原始材料分离、笔记保存和索引检索](/knowledge/blog-assets/local-knowledge-markdown-sqlite/local-knowledge-markdown-sqlite.svg)\n\n## 二、职责分离\n\nMarkdown 作为可读、可版本管理的内容源；Obsidian 使用文件与双链组织主题；SQLite 保存稳定笔记 ID、来源版本、更新时间和全文索引。FTS5 是 SQLite 全文检索扩展，可以对文本建立倒排索引；它不等价于向量语义检索，中文分词效果依赖 tokenizer 和处理方式。\n\n## 三、一个无敏感数据示例\n\n```python\nimport sqlite3\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"CREATE VIRTUAL TABLE notes USING fts5(title, body)\")\ndb.execute(\"INSERT INTO notes VALUES (?, ?)\", (\"DPDK notes\", \"queue ownership\"))\nmatches = db.execute(\"SELECT title FROM notes WHERE notes MATCH ?\", (\"queue\",)).fetchall()\nassert matches == [(\"DPDK notes\",)]\n```\n\n需使用包含 FTS5 的 SQLite 构建。本示例只使用内存数据库和合成文本，不读取聊天或云服务。生产索引可以重建，原始 Markdown 与其版本才是内容来源。\n\n## 四、采集及隐私边界\n\n只从用户明确授权的导出文件或正式接口导入。不要假定所有平台都有完整的实时历史 API，也不要读取登录 Cookie 或私有通信。先脱敏、确认公开性，再由清单控制同步范围；私人资料与公开文档保持分离。验收应包括删除更新后的索引一致性、备份恢复和权限检查。\n\n## 参考资料\n\n- [SQLite FTS5](https://www.sqlite.org/fts5.html)\n- [Obsidian internal links](https://help.obsidian.md/links)\n- [Python sqlite3](https://docs.python.org/3.12/library/sqlite3.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/%E6%9C%AC%E5%9C%B0%E7%9F%A5%E8%AF%86%E5%BA%93Markdown%E4%B8%8ESQLite%E6%A3%80%E7%B4%A2.md"
+  },
+  {
+    "id": "blog-knowledge-incremental-dedup",
+    "title": "技术知识增量整理：主题去重、版本清单与发布质量门禁",
+    "category": "开发技术",
+    "tags": [
+      "知识管理",
+      "自动化",
+      "Markdown",
+      "质量门禁"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"技术知识增量整理：主题去重、版本清单与发布质量门禁\"\ncategory: \"开发技术\"\ntags: [\"知识管理\", \"自动化\", \"Markdown\", \"质量门禁\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: knowledge-incremental-dedup\n---\n\n# 技术知识增量整理：主题去重、版本清单与发布质量门禁\n\n## 一、为什么不能只比较标题\n\n不同问法可能是相同主题，同题也可能带有新增细节。应把可访问内容拆成独立知识点，用稳定 topic_id 对应主题，维护来源范围、内容摘要和更新状态。相似度只帮助发现候选，不自动证明两篇文章完全重复。\n\n![知识候选需语义去重、质量门禁及版本校验](/knowledge/blog-assets/knowledge-incremental-dedup/knowledge-incremental-dedup.svg)\n\n## 二、增量状态\n\n| 状态 | 决策 |\n| --- | --- |\n| 新主题 | 建立独立笔记 |\n| 已有且有新内容 | 合并到原文件，保留首次发布日期 |\n| 已覆盖 | 记录匹配项，不重复新建 |\n| 待验证 | 记录证据缺口，后续补录 |\n| 私密 | 仅保留在个人私有知识体系 |\n\n可使用全文索引、embedding 相似度、人工或语义审查等方式组合检查。不要以固定篇数或标题数量替代覆盖率。\n\n## 三、文件完整性示例\n\n```python\nfrom hashlib import sha256\n\ndef digest(text: str) -> str:\n    return sha256(text.encode(\"utf-8\")).hexdigest()\n\nassert digest(\"abc\") != digest(\"ABC\")\nassert len(digest(\"abc\")) == 64\n```\n\nSHA-256 检验文件字节是否与批准清单一致，而非证明文章正确、合规或来源真实。已批准文章及图示分别记录校验摘要，验证全部通过后才提交发布。\n\n## 四、验证与边界\n\n报告分母应是本次可识别知识点，而非假定整个历史账号的全部会话。分别统计已覆盖、待处理、保密和证据不足；保持待补录主题 ID 并在后续重新核查。遇到保密风险停止公开发布，不能先把草稿推入公开仓库再删除。本文是通用发布设计，不披露私人对话或用户资料。\n\n## 参考资料\n\n- [Python hashlib](https://docs.python.org/3.12/library/hashlib.html)\n- [SQLite FTS5](https://www.sqlite.org/fts5.html)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/%E6%8A%80%E6%9C%AF%E7%9F%A5%E8%AF%86%E5%A2%9E%E9%87%8F%E6%95%B4%E7%90%86%E4%B8%8E%E5%8F%91%E5%B8%83%E8%B4%A8%E9%87%8F%E9%97%A8%E7%A6%81.md"
+  },
+  {
+    "id": "blog-bgp-control-data-plane",
+    "title": "BGP 路由控制平面与数据平面：引流、回程和可观测性边界",
+    "category": "网络安全",
+    "tags": [
+      "BGP",
+      "网络架构",
+      "路由",
+      "可观测性"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "body": "---\ntitle: \"BGP 路由控制平面与数据平面：引流、回程和可观测性边界\"\ncategory: \"网络安全\"\ntags: [\"BGP\", \"网络架构\", \"路由\", \"可观测性\"]\ndate: 2026-12-28\nupdated: 2026-12-28\nstatus: published\npublish: true\ntopic_id: bgp-control-data-plane\n---\n\n# BGP 路由控制平面与数据平面：引流、回程和可观测性边界\n\n## 一、BGP 不直接转发报文\n\nBGP（Border Gateway Protocol）在自治系统之间交换网络可达性信息。控制平面根据本地策略与路径信息进行路由选择，数据平面依据设备实际转发表转发分组。路由通告改变可达路径不等同于应用服务已就绪，也不自动保证路径对称。\n\n![路由通告影响数据路径，返回路径需独立验证](/knowledge/blog-assets/bgp-control-data-plane/bgp-control-data-plane.svg)\n\n## 二、路由选择与实际路径\n\n控制平面的 RIB 与用于转发的 FIB 概念不同。路由可被接收但未被采用，采用的路由也须被正确安装并解析下一跳。正向和反向路径分别受各设备和自治域的策略影响。只观察一个方向时，不能无依据地推断响应内容或完整连接最终状态。\n\n## 三、工程验证思路\n\n在自有的隔离网络中，先记录预期控制面通告与实际转发表，再用少量合法业务流验证到达方向、下一跳及回程路径。检查策略变更、异常撤销后的路径收敛、是否出现转发循环和服务连续性。保持控制面与数据面可观测性独立，记录版本和时间线。\n\n## 四、适用边界\n\nBGP 广播错误可能影响外部网络，因此任何生产变更需要严格权限、变更审批与回滚。在真实网络中不要从抽象拓扑直接推导所有报文的路径。本文只讨论公开协议和通用验证概念，不包含具体防护部署参数、内部设备架构或创新算法。\n\n## 参考资料\n\n- [BGP-4 RFC 4271](https://www.rfc-editor.org/rfc/rfc4271)\n",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/01-%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/BGP%E8%B7%AF%E7%94%B1%E6%8E%A7%E5%88%B6%E5%B9%B3%E9%9D%A2%E4%B8%8E%E6%95%B0%E6%8D%AE%E8%BD%AC%E5%8F%91%E5%B9%B3%E9%9D%A2.md"
   }
 ]
