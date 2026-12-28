@@ -8,8 +8,3 @@
 - 每日同步：GitHub Actions 的 Build public site data，UTC 00:15（北京时间 08:15），也支持手动触发。API 失败时任务失败并保留已提交的快照。
 - 自动生成的 articles.json、index.json、stats.json、search.json、github-metrics.json、repository-candidates.json、feed.xml 不应手工维护。
 - GitHub Pages：若使用 branch 发布，GITHUB_TOKEN 推送不保证触发 Pages 构建；需要确认实际发布记录，或在 Settings > Pages 配置专用 Actions 部署流程。
-
-
-## Reviewed public blog integration
-
-The public blog is an additional source: only entries in its SHA-256-checked approved manifest are imported by `scripts/sync_blog.py`. Run the sync and `scripts/build_data.py` together before committing to main. Existing local knowledge articles remain intact. The snapshot and SVG images permit offline builds; failed syncs must not replace the previous published snapshot.
