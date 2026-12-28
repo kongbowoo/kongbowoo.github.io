@@ -90,5 +90,35 @@
     "updated": "2026-12-28",
     "status": "published",
     "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/MCP%E5%8D%8F%E8%AE%AE%E6%9E%B6%E6%9E%84%E4%B8%8E%E5%B7%A5%E5%85%B7%E8%B0%83%E7%94%A8.md"
+  },
+  {
+    "id": "blog-dpdk-virtual-pmd-offline-test",
+    "title": "DPDK 虚拟 PMD：不依赖物理网卡的离线功能验证",
+    "category": "性能优化",
+    "tags": [
+      "DPDK",
+      "PMD",
+      "PCAP",
+      "软件测试"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/02-%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96/DPDK%E8%99%9A%E6%8B%9FPMD%E4%B8%8E%E7%A6%BB%E7%BA%BF%E5%8A%9F%E8%83%BD%E9%AA%8C%E8%AF%81.md"
+  },
+  {
+    "id": "blog-supabase-rls-device-sync",
+    "title": "Supabase RLS 与跨设备同步：身份隔离、并发冲突和删除一致性",
+    "category": "开发技术",
+    "tags": [
+      "Supabase",
+      "PostgreSQL",
+      "RLS",
+      "跨设备同步"
+    ],
+    "date": "2026-12-28",
+    "updated": "2026-12-28",
+    "status": "published",
+    "source_url": "https://github.com/kongbowoo/blog/blob/master/03-%E5%BC%80%E5%8F%91%E6%8A%80%E6%9C%AF/Supabase-RLS%E4%B8%8E%E8%B7%A8%E8%AE%BE%E5%A4%87%E5%90%8C%E6%AD%A5.md"
   }
 ]
