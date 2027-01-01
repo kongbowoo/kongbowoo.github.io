@@ -21,8 +21,8 @@
     "category": "NETWORK",
     "name": "TrafficGuard",
     "zh": "流量检测与防御引擎",
-    "desc": "C-based DPDK/libpcap traffic analysis engine with JA4, DNS/TLS statistics and a management console; inline forwarding is planned.",
-    "zhDesc": "支持 DPDK/libpcap 镜像采集、JA4 指纹、DNS/TLS 分析及管理控制台；直路转发仍在规划。配套 48 章 DPDK 中文教材。",
+    "desc": "DPDK multi-core, multi-queue and NUMA-aware inline forwarding, object-level policies, attack evidence and adaptive alerting; hardware validation remains pending.",
+    "zhDesc": "支持 DPDK 多核多队列、NUMA 选核、双向直路转发及对象级防护策略；提供攻击事件中心、动态基线与 Lite 验证配置，硬件验收仍待完成。",
     "stack": "C · DPDK · libpcap · TimescaleDB",
     "repo": "traffic-guard"
   },
@@ -66,8 +66,8 @@
     "category": "AI",
     "name": "MCP Monitor",
     "zh": "MCP 工具调用监控",
-    "desc": "Claude Code hooks for tool-call tracking, relationship visualization and reporting.",
-    "zhDesc": "基于 Claude Code Hooks 记录 MCP 工具调用、可视化调用关系并生成统计报告。",
+    "desc": "Claude Code hook-based tool-call graphs with loop counts, configurable dual-threshold anomaly detection and reporting.",
+    "zhDesc": "基于 Claude Code Hooks 可视化工具调用，支持环路次数标识、双阈值异常链路检测及统计报告。",
     "stack": "MCP · Claude Code · Node.js",
     "repo": "mcp-monitor"
   },
@@ -106,5 +106,23 @@
     "zhDesc": "支持 MP3 标签整理、批量重命名、预览与可选备份。",
     "stack": "Python · MusicBrainz · GUI",
     "repo": "mp3-tagger"
+  },
+  {
+    "category": "LEARNING",
+    "name": "Math Explorer",
+    "zh": "数学思维探索馆",
+    "desc": "Primary-school mathematics learning with 51 lessons, visual examples, independent practice and explanation training.",
+    "zhDesc": "面向小学生的数学思维学习网站，包含六个能力阶段、15 个单元、51 节课及讲题训练。",
+    "stack": "Education · Mathematics · Web",
+    "repo": "math-explorer"
+  },
+  {
+    "category": "LEARNING",
+    "name": "TOEIC Reading Practice",
+    "zh": "托业阅读学习",
+    "desc": "Responsive TOEIC reading practice with mock exams, vocabulary, explanations and account-based progress synchronization.",
+    "zhDesc": "支持托业阅读专项练习、模考、错题本、词汇记忆、逐题讲解及账号进度同步。",
+    "stack": "Vue 3 · uni-app · Supabase",
+    "repo": "toeic-quiz"
   }
 ]
