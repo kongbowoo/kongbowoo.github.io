@@ -47,28 +47,16 @@
     "language": null,
     "pushed_at": "2026-12-04T08:22:50Z"
   },
-  "shiwenguan": {
-    "stargazers_count": 0,
-    "forks_count": 0,
-    "language": "JavaScript",
-    "pushed_at": "2026-12-23T12:51:39Z"
-  },
   "tech-explainer": {
     "stargazers_count": 1,
     "forks_count": 0,
     "language": "Python",
     "pushed_at": "2026-12-14T03:42:39Z"
   },
-  "toeic-vocabulary-novel": {
-    "stargazers_count": 0,
-    "forks_count": 0,
-    "language": "JavaScript",
-    "pushed_at": "2026-12-23T04:08:15Z"
-  },
   "traffic-guard": {
     "stargazers_count": 1,
     "forks_count": 0,
     "language": "C",
-    "pushed_at": "2026-12-31T13:54:22Z"
+    "pushed_at": "2027-01-02T05:16:42Z"
   }
 }

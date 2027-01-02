@@ -16,7 +16,7 @@
   {
     "title": "流量检测与防御引擎",
     "title_en": "TrafficGuard",
-    "text": "C-based DPDK/libpcap traffic analysis engine with JA4, DNS/TLS statistics and a management console; inline forwarding is planned. 支持 DPDK/libpcap 镜像采集、JA4 指纹、DNS/TLS 分析及管理控制台；直路转发仍在规划。配套 48 章 DPDK 中文教材。 C · DPDK · libpcap · TimescaleDB",
+    "text": "DPDK multi-core, multi-queue and NUMA-aware inline forwarding, object-level policies, attack evidence and adaptive alerting; hardware validation remains pending. 支持 DPDK 多核多队列、NUMA 选核、双向直路转发及对象级防护策略；提供攻击事件中心、动态基线与 Lite 验证配置，硬件验收仍待完成。 C · DPDK · libpcap · TimescaleDB",
     "url": "https://github.com/kongbowoo/traffic-guard",
     "kind": "project"
   },
@@ -35,13 +35,6 @@
     "kind": "project"
   },
   {
-    "title": "托业词汇小说",
-    "title_en": "TOEIC Vocabulary Novel",
-    "text": "Bilingual workplace romance for intermediate learners targeting TOEIC 750; planned 60 chapters and 2,500 headwords. 面向 TOEIC 750 的双语职场爱情小说，规划 60 章、2500 个核心词汇。 English · Vocabulary · Learning",
-    "url": "https://github.com/kongbowoo/toeic-vocabulary-novel",
-    "kind": "project"
-  },
-  {
     "title": "技术讲解技能",
     "title_en": "Tech Explainer",
     "text": "v2.1.0 multilingual technical explanation with source traceability, diagrams and seven-dimensional review. v2.1.0 多语言技术讲解技能，支持源文档回指、术语治理、技术配图和七维质量评审。 AI Skills · Documentation · v2.1.0",
@@ -51,15 +44,8 @@
   {
     "title": "MCP 工具调用监控",
     "title_en": "MCP Monitor",
-    "text": "Claude Code hooks for tool-call tracking, relationship visualization and reporting. 基于 Claude Code Hooks 记录 MCP 工具调用、可视化调用关系并生成统计报告。 MCP · Claude Code · Node.js",
+    "text": "Claude Code hook-based tool-call graphs with loop counts, configurable dual-threshold anomaly detection and reporting. 基于 Claude Code Hooks 可视化工具调用，支持环路次数标识、双阈值异常链路检测及统计报告。 MCP · Claude Code · Node.js",
     "url": "https://github.com/kongbowoo/mcp-monitor",
-    "kind": "project"
-  },
-  {
-    "title": "诗文馆",
-    "title_en": "Shiwenguan",
-    "text": "Learn 177 works of Chinese poetry and classical prose with optional tonal pinyin, recitation practice and lesson quizzes. 收录 177 篇中小学诗词与古文，支持逐字带声调拼音、挖空背诵和每篇 5 题随堂测验。 Education · Poetry & Prose · Web",
-    "url": "https://github.com/kongbowoo/shiwenguan",
     "kind": "project"
   },
   {

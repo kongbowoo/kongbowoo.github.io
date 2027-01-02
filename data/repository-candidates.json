@@ -7,10 +7,31 @@
     "pushed_at": "2026-12-26T16:00:59Z"
   },
   {
+    "name": "shiwenguan",
+    "html_url": "https://github.com/kongbowoo/shiwenguan",
+    "description": null,
+    "language": "JavaScript",
+    "pushed_at": "2026-12-23T12:51:39Z"
+  },
+  {
+    "name": "thinking-explorer",
+    "html_url": "https://github.com/kongbowoo/thinking-explorer",
+    "description": "思维训练馆。",
+    "language": "JavaScript",
+    "pushed_at": "2027-01-02T04:09:23Z"
+  },
+  {
     "name": "toeic-quiz",
     "html_url": "https://github.com/kongbowoo/toeic-quiz",
     "description": null,
     "language": "Vue",
     "pushed_at": "2026-12-28T00:38:11Z"
+  },
+  {
+    "name": "toeic-vocabulary-novel",
+    "html_url": "https://github.com/kongbowoo/toeic-vocabulary-novel",
+    "description": null,
+    "language": "JavaScript",
+    "pushed_at": "2026-12-23T04:08:15Z"
   }
 ]
