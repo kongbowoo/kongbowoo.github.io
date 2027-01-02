@@ -8,3 +8,7 @@
 - 每日同步：GitHub Actions 的 Build public site data，UTC 00:15（北京时间 08:15），也支持手动触发。API 失败时任务失败并保留已提交的快照。
 - 自动生成的 articles.json、index.json、stats.json、search.json、github-metrics.json、repository-candidates.json、feed.xml 不应手工维护。
 - GitHub Pages：若使用 branch 发布，GITHUB_TOKEN 推送不保证触发 Pages 构建；需要确认实际发布记录，或在 Settings > Pages 配置专用 Actions 部署流程。
+
+## 项目收录原则
+
+John's Tech Lab 仅展示计算机、网络技术、网络安全、AI 技术、软件工程及相关技术工具和技术笔记。教育、考试、语言学习、诗文等应用不收录，即使使用计算机技术开发。自动发现的仓库仅作为候选，必须按此原则审核后加入正式清单。不得因移除展示而删除原仓库。
